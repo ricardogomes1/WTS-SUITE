@@ -1,0 +1,164 @@
+﻿# WTS Suite 11.3: resumo
+
+Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
+
+**Regra central:** nada roda que interrompa usuários conectados. O script nunca reinicia o servidor, o TermService ou a rede. O Spooler só é reiniciado com aviso e confirmação digitada. Toda otimização tem simulação, backup em JSON e rollback.
+
+## Como usar
+
+1. Copie para a mesma pasta: `WTS_Suite_GUI.ps1`, `WTS_Suite.ps1`, `ABRIR_WTS_SUITE.bat` e `ABRIR_WTS_SUITE_CONSOLE.bat`. O DiskSpd é opcional e fica em `DiskSpd\amd64\diskspd.exe`.
+   Instaladores opcionais também ficam nessa pasta (veja "Instaladores na pasta"). Eles não estão no repositório.
+2. Dê dois cliques em `ABRIR_WTS_SUITE.bat`. Abre a **interface gráfica** e pede elevação sozinha. Nada precisa ser instalado: é WPF do próprio PowerShell 5.1.
+3. **Na primeira vez em cada servidor, rode Otimização > Simular** e leia o relatório (botão "Abrir relatório" no rodapé) antes de aplicar.
+4. As saídas ficam em `C:\Logs`: log, relatório HTML, backups em `C:\Logs\WTS_Backup`, medições em `C:\Logs\WTS_Snapshots` e ações feitas na tela de sessões em `C:\Logs\WTS_GUI_acoes.log`.
+
+O menu em texto continua igual: `ABRIR_WTS_SUITE_CONSOLE.bat`. As flags ficam no topo do `WTS_Suite.ps1`, no estilo do V10.
+
+## Interface gráfica
+
+Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas longas (DISM, SFC, diagnóstico) rodam em segundo plano: a janela não trava, e só uma tarefa roda por vez.
+
+| Página | O que tem |
+|---|---|
+| Painel | Cartões de CPU, memória, commit, disco (livre e latência), sessões ativas/desconectadas, reboot pendente, uptime e plataforma (RDS/TSplus, WinThor). Atualiza a cada 15 s |
+| Sessões e processos | Consumo por usuário (CPU, RAM, memória privada, handles, rdpclip), top 60 processos com alerta de vazamento, rdpclip por usuário. Atualiza a cada 5 s. Enviar mensagem, desconectar, logoff e encerrar processo |
+| Otimização | Perfis Leve, Padrão e Máximo, com valores calculados pela RAM e pelo número de usuários. Cada ajuste pode ser desmarcado. Simular e Aplicar |
+| Heap / TSplus | Valores recomendados calculados, Simular e Aplicar |
+| Reparos do Windows | Saúde rápida, DISM, SFC, CHKDSK leitura, WinSxS, WMI, Windows Update, fila de impressão, Spooler, CHKDSK no boot |
+| Domínio e DNS | Diagnóstico, canal seguro, senha da conta de computador, hora, cache DNS, troca de DNS por placa |
+| Diagnósticos | Diagnóstico completo, logon lento, telas azuis, "é seguro reiniciar?", RDP/clipboard |
+| Perfis de usuário | Lista e exclui perfis antigos ou temporários |
+| Saúde e histórico | Nota de saúde de 0 a 100, relatório para o cliente e gráficos de tendência (24 h, 7, 30 ou 90 dias) |
+| Antivírus | Antivírus detectado e exclusões sugeridas. Aplica no Defender só o que você selecionar |
+| Ferramentas | Agendamento, pacote para suporte, rollback com lista de backups, botão para o modo console |
+| Configurações | Empresa e logo, limites e canais de alerta, origem da atualização, limites do Oracle |
+
+### Confirmações
+
+| Ação | Confirmação |
+|---|---|
+| Enviar mensagem, desconectar sessão (não fecha programas) | Sim/Não |
+| Logoff de usuário | Digitar LOGOFF |
+| Encerrar processo | Digitar ENCERRAR. Processos do sistema e da sessão (csrss, winlogon, explorer, dwm etc.) ficam bloqueados |
+| Excluir perfis | Digitar EXCLUIR |
+| Reiniciar o Spooler | Digitar REINICIAR |
+| Agendar CHKDSK no boot | Digitar AGENDAR |
+| Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
+| Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
+| Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Upgrades da versão 11.1
+
+1. **Sessões em tempo real**: consumo por usuário e ações com confirmação, todas registradas em log.
+2. **Perfis de otimização**: Leve (só ajustes imediatos, TEMP > 14 dias), Padrão (recomendado) e Máximo (pagefile fixo, isolamento de impressão, UWP sem 2º plano, TEMP > 3 dias; o RSS só entra com o servidor vazio). No console: `-Acao Otimizar -Perfil Padrao`.
+3. **Agendamento**: tarefa do Windows como SYSTEM, diária ou semanal no horário escolhido. Limpa TEMP antigo de perfis deslogados, roda o diagnóstico, compara com a última otimização e apaga logs da suíte com mais de 60 dias. Não reinicia nada. A suíte é copiada para `C:\ProgramData\WTS_Suite`.
+4. **Antes x depois**: ao aplicar, a suíte mede CPU, memória, commit, latência de disco, handles, processos e sessões antes e depois. O relatório mostra a comparação, e os diagnósticos seguintes comparam com essa base.
+5. **Pacote para suporte**: zip com logs, relatórios, backups, comparação, systeminfo, serviços, programas, hotfixes, rede e eventos. Não inclui hives nem senhas, mas tem nomes do servidor e de usuários: revise antes de enviar.
+6. **Limpeza de perfis**: lista perfis sem uso há X dias, temporários, de contas excluídas ou sem pasta. Perfis carregados, de usuários conectados, do Administrador (-500) e o seu nunca entram, e tudo é conferido de novo na hora de excluir. A exclusão é permanente (pasta e registro), por isso não tem rollback.
+
+## Instaladores na pasta (11.3)
+
+Deixe os instaladores na mesma pasta do `WTS_Suite.ps1`. A suíte procura pelo padrão do nome, então versões novas funcionam sem mudar o script:
+
+| Padrão | Exemplo | Como instala |
+|---|---|---|
+| `virt-viewer*.msi` (usa o mais novo) | `virt-viewer-x64-11.0-1.0.msi` | `msiexec /i ... /quiet /norestart`, com log em `C:\Logs` |
+| `*.msu` (todos) | `windows10.0-kb5029237-x64_....msu` | `wusa ... /quiet /norestart`, com log em `C:\Logs` |
+
+- **Quando:** ao **Aplicar** a otimização. No console, a suíte pergunta arquivo por arquivo. Na interface, marque os arquivos na página Otimização. No Simular, eles aparecem como "Oferecer". Com `-Yes`, só instala se `$Install_VirtViewer` / `$Install_LocalMsu` estiverem em `$true`.
+- **Antes de instalar:**
+  - Virt-Viewer: compara a versão do MSI com a instalada e pula se já estiver igual ou mais nova.
+  - .msu: confere se o KB já está instalado. Também confere se o pacote é x64 e se é para esta versão do Windows. Para isso, lê o nome do arquivo e o `pkgProperties.txt` de dentro do pacote ("Applies to"). Se não servir, só avisa no relatório. O próprio `wusa` faz a checagem final: o código 0x80240017 vira "não se aplica a este Windows".
+- **Reboot:** uma atualização .msu normalmente pede reboot. **A suíte nunca reinicia**: ela registra a pendência e recomenda reiniciar fora do expediente. A instalação do .msu usa CPU e disco por 5 a 60 minutos, mas não derruba as sessões.
+- Os instaladores não ficam no Git. O `.gitignore` bloqueia `*.msi`, `*.msu` e `*.exe`.
+
+## Upgrades da versão 11.2
+
+1. **Histórico e tendência.** Cada diagnóstico, execução agendada e coleta da tarefa de alertas grava uma linha em `C:\Logs\WTS_Historico\Historico_<servidor>.csv`. A página Saúde e histórico e os relatórios mostram gráficos de CPU, memória, commit, disco livre, latência e sessões, com a linha de limite dos alertas.
+2. **Alertas por Teams e e-mail.** Uma tarefa como SYSTEM coleta a cada X minutos (padrão 15) e avisa quando passa de um limite: CPU, RAM, commit, disco livre (% ou GB, em todos os discos), latência, número de sessões e serviços que não podem parar (TermService, Spooler, WMI). Repete o mesmo alerta só depois de X horas e avisa quando normaliza. Só lê, não altera nada.
+   - Teams: no canal, crie um fluxo do Workflows "Enviar alertas de webhook para um canal" e cole a URL. A mensagem vai em Adaptive Card.
+   - E-mail: SMTP, porta, SSL, remetente e destinatários. Se o servidor exigir login, use "Salvar credencial SMTP": a senha fica criptografada com DPAPI da máquina em `smtp.cred.json`, nunca no script nem no JSON.
+3. **Relatório para o cliente.** HTML claro, com logo e nome da empresa, nota de saúde de 0 a 100 (com o cálculo explicado), resumo do servidor, pontos de atenção, recomendações, última otimização e gráficos de 30 dias. O botão "Imprimir / salvar em PDF" gera o PDF pelo navegador.
+4. **Atualização.** A suíte só procura versão nova na pasta configurada (ex.: `\\servidor\TI\WTS_Suite`) e sempre pede confirmação. Antes de copiar, confere a sintaxe dos .ps1 e, se marcado, a assinatura digital. Os arquivos antigos vão para o backup e voltam pelo Rollback. Para publicar uma versão, copie os arquivos novos para a pasta: a suíte compara a linha `$script:SuiteVersion`.
+5. **Oracle e WinThor.** Compara a arquitetura do WinThor (32/64 bits) com o Oracle Client instalado, lê os tnsnames.ora e sqlnet.ora, testa DNS, porta e latência até o banco (e tnsping, se existir), aponta módulos PCSIS sem responder ou com mais de 1 GB e pasta do WinThor em rede.
+6. **Antivírus.** Detecta o antivírus e sugere exclusões para o FSLogix (lista oficial da Microsoft), o WinThor, o TSplus e a fila de impressão, conforme o que existe no servidor. No Microsoft Defender, aplica só as linhas selecionadas e confirmadas, com rollback. Outros antivírus só aparecem no relatório. As exclusões do WinThor e do TSplus são prática comum, não documentação do fabricante: confirme com o suporte deles.
+
+### Configuração
+
+Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela página Configurações ou pelo Bloco de Notas (console, opção 17). A pasta tem dono Administradores e só Administradores e SYSTEM têm acesso, porque as tarefas rodam como SYSTEM a partir dela. Isso impede que um usuário comum do RDS troque o script. A suíte recusa salvar a configuração se encontrar um campo de senha.
+
+## Menu do modo console
+
+| # | Opção | Altera algo? |
+|---|---|---|
+| 1 | Diagnóstico completo + HTML (hardware, sessões, RDS/TSplus, reboot pendente, config, eventos, AD, impressão, Oracle, Windows Update, WinThor) | Não |
+| 2 | Otimização: SIMULAR | Não |
+| 3 | Otimização: APLICAR (com backup). No fim, oferece instalar `virt-viewer*.msi` e `*.msu` da pasta | Sim, seguro com usuários. O .msu pode pedir reboot |
+| 4 | Desktop heap / SessionViewSize / TSplus | Sim, vale após reboot |
+| 5 | Reparo do Windows: saúde rápida, DISM, SFC, CHKDSK leitura, reset do WU, WMI, fila de impressão, WinSxS, CHKDSK no boot, reinício do Spooler | Só com confirmação |
+| 6 | Domínio: diagnóstico, canal seguro, senha da conta de computador, hora, DNS | Só com confirmação |
+| 7 | Logon lento: tempo de GPO por usuário, extensões lentas, perfis temporários/.bak, NTUSER grandes, AppReadiness + zip | Não |
+| 8 | BSOD/travamentos + "é seguro reiniciar?" + SFC /verifyonly | Não |
+| 9 | RDP: clipboard e redirecionamentos (diagnóstico e liberação) | Só com confirmação |
+| 10 | Monitores: rdpclip por usuário, memória/vazamento, consumo por sessão | Não. Encerrar um processo exige digitar ENCERRAR |
+| 11 | Rollback de qualquer execução | Desfaz |
+| 12 | Abrir a pasta de logs | Não |
+| 13 | Pacote para suporte | Não |
+| 14 | Agendamento | Cria/remove a tarefa |
+| 15 | Limpeza de perfis antigos | Só digitando EXCLUIR |
+| 16 | Relatório para o cliente (logo + nota) | Não |
+| 17 | Alertas: configuração, teste, tarefa | Cria/remove a tarefa |
+| 18 | Oracle e WinThor | Não |
+| 19 | Antivírus: exclusões sugeridas | Só no Defender, com confirmação |
+| 20 | Verificar atualização da suíte | Só com confirmação |
+
+## O que a otimização altera (perfil Padrão)
+
+| Ajuste | Quando vale |
+|---|---|
+| Plano Alto desempenho; hibernação off (libera o hiberfil.sys) | Imediato |
+| Desativa e para DiagTrack, dmwappushservice, MapsBroker, RetailDemo, lfsvc, SysMain e serviços Xbox | Imediato |
+| Desativa os modelos por usuário OneSyncSvc, PimIndexMaintenanceSvc, MessagingService e BcastDVR | Próximo logon |
+| Desativa tarefas de telemetria/CEIP, o Compatibility Appraiser (pico de CPU), Maps e Feedback | Imediato |
+| Políticas: telemetria 0, busca sem web/Cortana, sem apps sugeridos, sem animação no 1º logon, Server Manager não abre | Imediato/logon |
+| Edge/Chrome sem Startup Boost e sem rodar em 2º plano | Próxima abertura |
+| Win32PrioritySeparation = 0x26 (prioriza os programas das sessões) | Imediato |
+| Fair Share de CPU/disco/rede do RDS (só religa se estiver desligado) | Reboot |
+| NTFS: LastAccess off; MemoryUsage = 2 só com RAM ≥ 16 GB | Reboot |
+| Perfil Default: efeitos visuais leves (mantém o ClearType), sem conteúdo sugerido | Novos perfis |
+| TEMP com mais de 7 dias: Windows\Temp, WER e perfis **deslogados** | Imediato |
+| Desfaz o que o V7 deixou: autotuning TCP volta a Normal, pasta do SearchApp restaurada, tarefas do Defender religadas, chaves de impressão não documentadas removidas | Imediato/Spooler |
+
+Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIOS/LLMNR, 8dot3, isolamento de impressão, pagefile fixo (automático: metade da RAM, entre 8 e 32 GB), apps UWP em 2º plano, DiskSpd, VirtIO.
+
+## Heap / TSplus (opção 4)
+
+- Heap interativo de 20480 para 30720 KB com RAM ≥ 8 GB. SessionViewSize de 104 para 128 MB. Os valores podem ser passados como parâmetro.
+- O heap **não interativo é mantido** (768). O script antigo usava 20480, o que consome a sessão 0 a cada serviço.
+- O heap é reservado **por sessão** e só ocupa RAM quando é usado. Por isso não é multiplicado por "100 usuários". O relatório mostra uma estimativa de pior caso.
+- Com TSplus: o script detecta a instalação e audita o `config.ini`. As linhas `HighDensityMode`/`UseLightShell` **não constam da documentação da TSplus**. Elas não são mais gravadas, e as duplicatas antigas podem ser removidas por flag, com backup. Sem TSplus, só o ajuste de heap é aplicado.
+
+## O que ficou de fora, e por quê
+
+| Item dos scripts antigos | Motivo |
+|---|---|
+| Desligar RSS, autotuning restrito, Chimney/NetDMA | Piora a rede em VM com várias vCPUs. A suíte **desfaz** isso |
+| Desligar NetBIOS/LLMNR | Pode quebrar compartilhamentos por nome curto |
+| Desligar WSearch | Deixa a busca do Outlook lenta. Agora só aparece como recomendação |
+| Desligar AppReadiness (V3/V4) | Trava o 1º logon de usuários novos. A suíte alerta se estiver desligado |
+| LargeSystemCache=1 | Ruim para RDS: tira memória dos aplicativos |
+| Apagar o TEMP inteiro, o cache do Chrome e as impressoras dos usuários em HKU | Afeta quem está logado |
+| Limpar spool\PRINTERS e reiniciar o Spooler automaticamente | Perde impressões e some com as impressoras redirecionadas. Agora é opção com aviso |
+| Renomear o SearchApp, desativar tarefas do Defender, DoSvc, WerSvc, RemoteRegistry | Quebram a busca, a segurança, o Windows Update e o diagnóstico |
+| ForceLegacyDriver, DisableServerRendering, SpoolerThreadLimit, PrinterDriverIsolation no caminho errado | Não documentados. Agora são removidos com backup |
+| Ajustes visuais só no HKCU do admin | Foram para o perfil Default. Para usuários existentes, use GPO |
+| Recompilar todos os .MOF; resetrepository e restart do WMI automáticos | A Microsoft desaconselha. O reset e o restart só rodam com confirmação digitada |
+| Senha em texto no Repair-SecureChannel; IP do DC fixo; troca de DNS em todas as placas; MTU e Add-Computer automáticos | Agora usa só Get-Credential, o DNS é por interface com o IP informado e com backup, e a MTU só é diagnosticada. O re-ingresso no domínio não está incluído porque exige reboot |
+| Matar processos sozinho (vazamento e rdpclip) | Só monitora. Encerrar um processo exige confirmação digitada e bloqueia processos do sistema |
+| Exportar as hives SAM/SECURITY | Contêm hashes de senha |
+| Iniciar todos os serviços automáticos parados | Só relata |
+| ServicesPipeTimeout, HeapDeCommit, LanmanServer Size, RemoveWindowsStore, logs do Schannel | Ganho duvidoso ou mascaram problemas |
+
+## Validação
+
+Não havia PowerShell disponível para executar os scripts aqui. A sintaxe foi revisada, o balanceamento de blocos foi conferido por ferramenta e o XAML da janela foi validado. **Antes de usar em produção, abra a interface em um servidor, rode Diagnóstico completo e Otimização > Simular**, e me mande o log ou um print se algo der erro.

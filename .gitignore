@@ -1,0 +1,9 @@
+# Instaladores e pacotes ficam so na pasta do servidor, nunca no Git
+*.msi
+*.msu
+*.exe
+*.zip
+DiskSpd/
+# Saidas locais
+*.log
+*.evtx
