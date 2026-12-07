@@ -49,7 +49,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.3'
+$script:SuiteVersion = '11.4'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -86,6 +86,8 @@ $Cfg_RepairV7NetBIOS      = $false  # Devolve NetBIOS/LLMNR ao padrao (se compar
 # ---------- IMPRESSAO --------------------------------------------------------
 $Cfg_PrintIsolationPolicy = $false  # Politica de isolamento de drivers             [reinicio do Spooler/reboot]
 $Cfg_PrintIsolationForce  = $false  # Forca isolamento ate de drivers "incompativeis" (pode quebrar driver antigo)
+$Cfg_PrintIsolateType3    = $false  # Drivers de impressao ANTIGOS (Tipo 3) em modo Isolado, igual ao Gerenciamento de Impressao [reinicio do Spooler/reboot]
+$Cfg_PrintIsolateIncludeNone = $false # Isola tambem drivers que um admin deixou como "Nenhum"
 
 # ---------- DESKTOP HEAP / SESSION VIEW (opcao 4 do menu) --------------------
 $Heap_InteractiveKB       = 0       # 0 = automatico (30720 com RAM >= 8 GB). Padrao do Windows: 20480
@@ -1268,7 +1270,7 @@ function Aud-Spooler {
         $t3 = @(Get-PrinterDriver -ErrorAction Stop | Where-Object { $_.MajorVersion -eq 3 })
         if ($t3.Count -gt 0) {
             Add-Audit $sec 'Drivers Tipo 3' 'ALERTA' (($t3 | ForEach-Object Name) -join ' | ')
-            Add-Recommendation 'Drivers de impressao Tipo 3 podem travar o Spooler para todos. Prefira Tipo 4 ou isolamento ($Cfg_PrintIsolationPolicy).'
+            Add-Recommendation 'Drivers de impressao Tipo 3 podem travar o Spooler para todos. Prefira Tipo 4 ou isole os drivers Tipo 3 ($Cfg_PrintIsolateType3, perfil Maximo).'
         } else { Add-Audit $sec 'Drivers Tipo 3' 'OK' 'Nenhum' }
     } catch { Add-Audit $sec 'Consulta' 'ALERTA' $_.Exception.Message }
 }
@@ -2362,7 +2364,7 @@ function Get-OptimizationProfile {
         Cfg_ScheduledTasks = $true; Cfg_MachinePolicies = $true; Cfg_BrowserPolicies = $true; Cfg_CpuScheduling = $false
         Cfg_FairShare = $true; Cfg_NtfsLastAccess = $false; Cfg_NtfsMemoryUsage = $false; Cfg_Ntfs8dot3 = $false
         Cfg_DefaultUserProfile = $false; Cfg_DefaultUserNoBgApps = $false; Cfg_TempCleanup = $true; TempDaysOld = 14
-        Cfg_RepairV7 = $true; Cfg_RepairV7Rss = $false; Cfg_RepairV7NetBIOS = $false; Cfg_PrintIsolationPolicy = $false
+        Cfg_RepairV7 = $true; Cfg_RepairV7Rss = $false; Cfg_RepairV7NetBIOS = $false; Cfg_PrintIsolationPolicy = $false; Cfg_PrintIsolateType3 = $false
         Cfg_Pagefile = $false; PagefileSizeGB = 0; Heap_InteractiveKB = 0; Heap_SessionViewSizeMB = 0
     }
     if ($Name -in @('Padrao', 'Maximo')) {
@@ -2372,7 +2374,7 @@ function Get-OptimizationProfile {
         $h.Heap_SessionViewSizeMB = if ($ram -ge 8) { 128 } else { 104 }
     }
     if ($Name -eq 'Maximo') {
-        $h.Cfg_DefaultUserNoBgApps = $true; $h.Cfg_PrintIsolationPolicy = $true; $h.TempDaysOld = 3
+        $h.Cfg_DefaultUserNoBgApps = $true; $h.Cfg_PrintIsolationPolicy = $true; $h.Cfg_PrintIsolateType3 = $true; $h.TempDaysOld = 3
         $h.Cfg_Pagefile = ($ram -ge 8)
         $h.PagefileSizeGB = if ($ram -le 16) { [int][Math]::Max(8, $ram) } else { [int][Math]::Min([Math]::Max([Math]::Ceiling($ram / 2), 16), 32) }
         # RSS so com o servidor vazio (a troca pode piscar a rede em alguns drivers)
@@ -2758,6 +2760,11 @@ function Invoke-Rollback {
                     if ($c.Kind -eq 'Processo') { Remove-MpPreference -ExclusionProcess $c.Value -ErrorAction Stop } else { Remove-MpPreference -ExclusionPath $c.Value -ErrorAction Stop }
                     Write-Log "  Exclusao do Defender removida: $($c.Value)" 'Green'
                 }
+                'PrintIsolationGroups' {
+                    Initialize-SpoolApi
+                    if ($c.Existed) { [WtsSpool]::Set('PrintDriverIsolationGroups', [string]$c.Old) } else { [WtsSpool]::Delete('PrintDriverIsolationGroups') }
+                    Write-Log '  Isolamento dos drivers de impressao restaurado (vale no proximo reinicio do Spooler)' 'Green'
+                }
                 'FileCopy'      { Copy-Item -LiteralPath $c.Copy -Destination $c.Original -Force -ErrorAction Stop; Write-Log "  Arquivo restaurado: $($c.Original)" 'Green' }
                 default         { throw "Tipo desconhecido: $($c.Type)" }
             }
@@ -2788,6 +2795,7 @@ function Get-RebootNotice {
     if ($Cfg_RepairV7) { [void]$l.Add('Limpeza de chaves de impressao do V7 ............ reinicio do Spooler (REBOOT)') }
     if ($Cfg_RepairV7Rss) { [void]$l.Add('Reativar RSS .................................... REBOOT recomendado (janela)') }
     if ($Cfg_PrintIsolationPolicy) { [void]$l.Add('Isolamento de drivers de impressao .............. reinicio do Spooler (REBOOT)') }
+    if ($Cfg_PrintIsolateType3) { [void]$l.Add('Drivers Tipo 3 em modo Isolado ................. reinicio do Spooler ou REBOOT') }
     [void]$l.Add('IMEDIATO: plano de energia, hibernacao, servicos de telemetria, tarefas, prioridade de CPU, TEMP, autotuning (novas conexoes)')
     return $l
 }
@@ -2899,6 +2907,7 @@ function Run-Optimization {
     Invoke-Module 'Pagefile'                       $Cfg_Pagefile { Opt-Pagefile }
     Invoke-Module 'Correcao de residuos do V7'     $Cfg_RepairV7 { Opt-RepairV7 }
     Invoke-Module 'Isolamento de impressao'        $Cfg_PrintIsolationPolicy { Opt-PrintIsolation }
+    Invoke-Module 'Drivers antigos (Tipo 3) isolados' $Cfg_PrintIsolateType3 { Opt-IsolateType3Drivers }
     Invoke-Module 'VirtIO'                         $Install_VirtIO { Opt-InstallVirtIO }
 
     if (-not $Simulate) {
@@ -2910,6 +2919,7 @@ function Run-Optimization {
     }
     # Instaladores deixados na pasta (depois da medicao, para nao distorcer o 'depois')
     Invoke-Module 'Instaladores da pasta (MSI/MSU)' $Cfg_OfferLocalInstallers { Invoke-LocalInstallers }
+    Offer-SpoolerRestartAfterIsolation
     # Auditorias leves ao final (sem DiskSpd e sem Windows Update, que sao demorados)
     $script:DryRun = $Simulate
     Invoke-Module 'Auditoria: sessoes e RDS/TSplus' $true { Aud-Sessions }
@@ -4193,6 +4203,146 @@ function Invoke-LocalInstallers {
         }
         if (-not $do) { Add-Audit 'Instaladores' $i.Arquivo 'INFO' 'Nao instalado (nao escolhido)'; continue }
         try { Install-LocalPackage $i } catch { Add-Audit 'Instaladores' $i.Arquivo 'CRITICO' $_.Exception.Message }
+    }
+}
+
+# ==============================================================================
+# >>>>>>>>>>>  ISOLAMENTO DE DRIVERS DE IMPRESSAO ANTIGOS (TIPO 3)  <<<<<<<<<<<<<<<<<
+# ==============================================================================
+# Mesmo metodo do Gerenciamento de Impressao > Drivers > "Definir isolamento do driver":
+# valor de servidor PrintDriverIsolationGroups (MS-RPRN 2.2.3.10), lido/gravado pela
+# API do spooler (GetPrinterData/SetPrinterData no handle do servidor).
+# Formato: grupos separados por "\\", drivers do grupo por "\".
+#   grupo 1 = Nenhum (dentro do spoolsv) | grupo 2 = Compartilhado | grupo 3+ = Isolado (um processo por grupo)
+function Initialize-SpoolApi {
+    if ('WtsSpool' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class WtsSpool {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PRINTER_DEFAULTS { public IntPtr pDatatype; public IntPtr pDevMode; public int DesiredAccess; }
+    [DllImport("winspool.drv", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "OpenPrinterW")]
+    static extern bool OpenPrinter(string name, out IntPtr h, ref PRINTER_DEFAULTS d);
+    [DllImport("winspool.drv", SetLastError = true)]
+    static extern bool ClosePrinter(IntPtr h);
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, EntryPoint = "GetPrinterDataW")]
+    static extern int GetPrinterData(IntPtr h, string value, out int type, byte[] data, int size, out int needed);
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, EntryPoint = "SetPrinterDataW")]
+    static extern int SetPrinterData(IntPtr h, string value, int type, byte[] data, int size);
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, EntryPoint = "DeletePrinterDataW")]
+    static extern int DeletePrinterData(IntPtr h, string value);
+    static IntPtr Open() {
+        PRINTER_DEFAULTS d = new PRINTER_DEFAULTS(); d.DesiredAccess = 0x3; // SERVER_ACCESS_ADMINISTER | SERVER_ACCESS_ENUMERATE
+        IntPtr h;
+        if (!OpenPrinter(null, out h, ref d)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        return h;
+    }
+    public static string Get(string name) {
+        IntPtr h = Open();
+        try {
+            int t, n;
+            int r = GetPrinterData(h, name, out t, null, 0, out n);
+            if (r == 2) return null;
+            if (r != 0 && r != 234) throw new Win32Exception(r);
+            if (n == 0) return "";
+            byte[] b = new byte[n];
+            r = GetPrinterData(h, name, out t, b, n, out n);
+            if (r != 0) throw new Win32Exception(r);
+            return Encoding.Unicode.GetString(b, 0, n).TrimEnd('\0');
+        } finally { ClosePrinter(h); }
+    }
+    public static void Set(string name, string value) {
+        IntPtr h = Open();
+        try {
+            byte[] b = Encoding.Unicode.GetBytes(value + "\0");
+            int r = SetPrinterData(h, name, 1, b, b.Length); // REG_SZ
+            if (r != 0) throw new Win32Exception(r);
+        } finally { ClosePrinter(h); }
+    }
+    public static void Delete(string name) {
+        IntPtr h = Open();
+        try { int r = DeletePrinterData(h, name); if (r != 0 && r != 2) throw new Win32Exception(r); } finally { ClosePrinter(h); }
+    }
+}
+'@
+}
+
+function ConvertFrom-IsolationGroups {
+    param([string]$Text)
+    $groups = New-Object System.Collections.ArrayList
+    if ($Text) { foreach ($g in ($Text -split '\\\\')) { [void]$groups.Add(@($g -split '\\' | Where-Object { $_ })) } }
+    while ($groups.Count -lt 2) { [void]$groups.Add(@()) }
+    return , $groups
+}
+
+function ConvertTo-IsolationGroups {
+    param($Groups)
+    return (($Groups | ForEach-Object { @($_) -join '\' }) -join '\\')
+}
+
+function Get-DriverIsolationMode {
+    param($Groups, [string]$Driver)
+    for ($i = 0; $i -lt $Groups.Count; $i++) { if (@($Groups[$i]) -contains $Driver) { return $(if ($i -eq 0) { 'Nenhum' } elseif ($i -eq 1) { 'Compartilhado' } else { 'Isolado' }) } }
+    return 'Padrao'
+}
+
+function Get-Type3Drivers {
+    $env = if ([Environment]::Is64BitOperatingSystem) { 'Windows x64' } else { 'Windows NT x86' }
+    $printers = @(Get-Printer -ErrorAction SilentlyContinue)
+    return @(Get-PrinterDriver -ErrorAction Stop | Where-Object { $_.MajorVersion -eq 3 -and $_.PrinterEnvironment -eq $env -and $_.Name -notmatch '^Microsoft|Remote Desktop Easy Print' } |
+        ForEach-Object { $n = $_.Name; [pscustomobject]@{ Nome = $n; Fabricante = $_.Manufacturer; Impressoras = @($printers | Where-Object { $_.DriverName -eq $n }).Count } })
+}
+
+function Opt-IsolateType3Drivers {
+    $script:CurrentModule = 'Isolamento de drivers Tipo 3'
+    $sp = Get-Service Spooler -ErrorAction SilentlyContinue
+    if (-not $sp -or $sp.Status -ne 'Running') { Add-Warn 'Spooler parado: nao foi possivel ler/gravar o isolamento dos drivers.'; return }
+    $pol = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Printers' -Name PrintDriverIsolationExecutionPolicy -ErrorAction SilentlyContinue).PrintDriverIsolationExecutionPolicy
+    if ($pol -eq 0) { Add-Warn 'A politica "Executar drivers de impressao em processos isolados" esta DESATIVADA (GPO/local). Com ela desligada o isolamento nao vale; ligue $Cfg_PrintIsolationPolicy ou ajuste a GPO.' }
+    Initialize-SpoolApi
+    $drivers = @(Get-Type3Drivers)
+    if ($drivers.Count -eq 0) { Write-Log '  Nenhum driver de impressao Tipo 3 de terceiros instalado.' 'Green'; return }
+    $old = [WtsSpool]::Get('PrintDriverIsolationGroups')
+    $groups = ConvertFrom-IsolationGroups $old
+    $toIsolate = @()
+    foreach ($d in $drivers) {
+        $mode = Get-DriverIsolationMode $groups $d.Nome
+        if ($mode -eq 'Isolado') { Write-Log "  $($d.Nome): ja isolado" 'DarkGray'; continue }
+        if ($mode -eq 'Nenhum' -and -not $Cfg_PrintIsolateIncludeNone) {
+            Add-Audit 'Impressao' "Driver $($d.Nome)" 'INFO' 'Definido como "Nenhum" por um administrador (roda dentro do Spooler). Mantido. Use $Cfg_PrintIsolateIncludeNone para isolar tambem.'
+            continue
+        }
+        $toIsolate += [pscustomobject]@{ Nome = $d.Nome; Antes = $mode; Impressoras = $d.Impressoras }
+    }
+    if ($toIsolate.Count -eq 0) { Write-Log '  Todos os drivers Tipo 3 ja estao isolados.' 'Green'; return }
+    foreach ($t in $toIsolate) {
+        Record-Change "Driver $($t.Nome) ($($t.Impressoras) impressora(s))" $t.Antes 'Isolado' 'Proximo reinicio do Spooler (ou reboot)'
+        for ($i = 0; $i -lt $groups.Count; $i++) { $groups[$i] = @(@($groups[$i]) | Where-Object { $_ -ne $t.Nome }) }
+        [void]$groups.Add(@($t.Nome))
+    }
+    if ($script:DryRun) { return }
+    $new = ConvertTo-IsolationGroups $groups
+    Add-Backup 'PrintIsolationGroups' @{ Existed = ($null -ne $old); Old = $old; New = $new }
+    [WtsSpool]::Set('PrintDriverIsolationGroups', $new)
+    $check = [WtsSpool]::Get('PrintDriverIsolationGroups')
+    if ($check -ne $new) { throw 'O spooler nao confirmou o novo valor de PrintDriverIsolationGroups.' }
+    Write-Log "  $($toIsolate.Count) driver(s) Tipo 3 marcados como Isolado (o mesmo que o Gerenciamento de Impressao faz)." 'Green'
+    Write-Log '  Vale quando o Spooler reiniciar (ou no proximo reboot). A suite NAO reinicia o Spooler sozinha.' 'Yellow'
+    Add-Recommendation 'Drivers Tipo 3 marcados como Isolado: vale no proximo reinicio do Spooler ou reboot. Para aplicar agora: Reparos > Reiniciar o Spooler (pede confirmacao digitada; impressoras redirecionadas somem ate o usuario reconectar).'
+    $script:PrintIsoChanged = $true
+}
+
+function Offer-SpoolerRestartAfterIsolation {
+    if (-not $script:PrintIsoChanged -or $script:DryRun -or $Yes) { return }
+    $script:PrintIsoChanged = $false
+    Write-Host ''
+    Write-Host '  O isolamento dos drivers so vale depois que o Spooler reiniciar.' -ForegroundColor Yellow
+    if (Confirm-Action '  Quer reiniciar o Spooler agora? (proxima tela explica o impacto e pede confirmacao)') {
+        $script:Sessions = Get-SessionSummary
+        Repair-SpoolerRestart
     }
 }
 

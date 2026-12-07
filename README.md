@@ -1,4 +1,4 @@
-﻿# WTS Suite 11.3: resumo
+﻿# WTS Suite 11.4: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -50,11 +50,24 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 ## Upgrades da versão 11.1
 
 1. **Sessões em tempo real**: consumo por usuário e ações com confirmação, todas registradas em log.
-2. **Perfis de otimização**: Leve (só ajustes imediatos, TEMP > 14 dias), Padrão (recomendado) e Máximo (pagefile fixo, isolamento de impressão, UWP sem 2º plano, TEMP > 3 dias; o RSS só entra com o servidor vazio). No console: `-Acao Otimizar -Perfil Padrao`.
+2. **Perfis de otimização**: Leve (só ajustes imediatos, TEMP > 14 dias), Padrão (recomendado) e Máximo (pagefile fixo, drivers de impressora Tipo 3 isolados, UWP sem 2º plano, TEMP > 3 dias; o RSS só entra com o servidor vazio). No console: `-Acao Otimizar -Perfil Padrao`.
 3. **Agendamento**: tarefa do Windows como SYSTEM, diária ou semanal no horário escolhido. Limpa TEMP antigo de perfis deslogados, roda o diagnóstico, compara com a última otimização e apaga logs da suíte com mais de 60 dias. Não reinicia nada. A suíte é copiada para `C:\ProgramData\WTS_Suite`.
 4. **Antes x depois**: ao aplicar, a suíte mede CPU, memória, commit, latência de disco, handles, processos e sessões antes e depois. O relatório mostra a comparação, e os diagnósticos seguintes comparam com essa base.
 5. **Pacote para suporte**: zip com logs, relatórios, backups, comparação, systeminfo, serviços, programas, hotfixes, rede e eventos. Não inclui hives nem senhas, mas tem nomes do servidor e de usuários: revise antes de enviar.
 6. **Limpeza de perfis**: lista perfis sem uso há X dias, temporários, de contas excluídas ou sem pasta. Perfis carregados, de usuários conectados, do Administrador (-500) e o seu nunca entram, e tudo é conferido de novo na hora de excluir. A exclusão é permanente (pasta e registro), por isso não tem rollback.
+
+## Impressoras antigas em modo isolado (11.4)
+
+`$Cfg_PrintIsolateType3`, que vem ligado no perfil Máximo e também pode ser marcado na página Otimização, coloca os **drivers Tipo 3 (antigos)** em modo **Isolado**. Cada driver passa a rodar no próprio processo, fora do `spoolsv.exe`. Assim, um driver que trava ou vaza memória derruba só ele, e não a impressão de todos os usuários.
+
+- **Método:** é o mesmo do Gerenciamento de Impressão > Drivers > Definir isolamento do driver > Isolado. A suíte grava o valor de servidor `PrintDriverIsolationGroups` pela API do spooler (`SetPrinterData`, documentado no MS-RPRN). O caminho de registro que o V7 usava não fazia efeito.
+- **Quais drivers:** os Tipo 3 de terceiros do ambiente x64. Os da Microsoft e o Remote Desktop Easy Print ficam de fora. Um driver que um administrador deixou como "Nenhum" é mantido, a menos que `$Cfg_PrintIsolateIncludeNone` esteja ligado.
+- **Política:** se a GPO "Executar drivers de impressão em processos isolados" estiver desativada, o isolamento não vale e a suíte avisa. `$Cfg_PrintIsolationPolicy` liga essa política.
+- **Quando vale:** no próximo reinício do Spooler ou reboot. **A suíte não reinicia o Spooler sozinha.**
+  - No console, ao final do Aplicar, ela pergunta se você quer reiniciar agora. Com usuários conectados, isso exige digitar REINICIAR.
+  - Na interface, use Reparos > Reiniciar o Spooler.
+  - Reiniciar interrompe impressões em andamento, e as impressoras redirecionadas somem até cada usuário reconectar.
+- **Backup e rollback:** o valor anterior vai para o backup JSON. O Rollback devolve exatamente o que estava antes.
 
 ## Instaladores na pasta (11.3)
 
@@ -129,7 +142,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 | TEMP com mais de 7 dias: Windows\Temp, WER e perfis **deslogados** | Imediato |
 | Desfaz o que o V7 deixou: autotuning TCP volta a Normal, pasta do SearchApp restaurada, tarefas do Defender religadas, chaves de impressão não documentadas removidas | Imediato/Spooler |
 
-Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIOS/LLMNR, 8dot3, isolamento de impressão, pagefile fixo (automático: metade da RAM, entre 8 e 32 GB), apps UWP em 2º plano, DiskSpd, VirtIO.
+Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIOS/LLMNR, 8dot3, isolamento de impressão (política e drivers Tipo 3), pagefile fixo (automático: metade da RAM, entre 8 e 32 GB), apps UWP em 2º plano, DiskSpd, VirtIO.
 
 ## Heap / TSplus (opção 4)
 

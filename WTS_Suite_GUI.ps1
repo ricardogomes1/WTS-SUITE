@@ -766,7 +766,8 @@ $OptFlags = @(
     @('Cfg_RepairV7', 'Desfazer ajustes ruins do V7 (autotuning, SearchApp, Defender)', 'imediato'),
     @('Cfg_RepairV7Rss', 'Reativar RSS (fazer com o servidor vazio)', 'reboot'),
     @('Cfg_RepairV7NetBIOS', 'Restaurar NetBIOS/LLMNR', 'imediato'),
-    @('Cfg_PrintIsolationPolicy', 'Isolamento de drivers de impressao', 'reinicio do Spooler'),
+    @('Cfg_PrintIsolationPolicy', 'Politica: permitir isolamento de drivers de impressao', 'reinicio do Spooler'),
+    @('Cfg_PrintIsolateType3', 'Drivers de impressora ANTIGOS (Tipo 3) em modo Isolado', 'reinicio do Spooler ou reboot'),
     @('Cfg_Pagefile', 'Pagefile fixo (tamanho calculado pela RAM)', 'reboot')
 )
 $script:OptChecks = @{}
@@ -784,7 +785,7 @@ function Get-ProfileValues {
         $h.Cfg_NtfsMemoryUsage = ($ram -ge 16); $h.TempDaysOld = 7
     }
     if ($Name -eq 'Maximo') {
-        $h.Cfg_DefaultUserNoBgApps = $true; $h.Cfg_PrintIsolationPolicy = $true; $h.TempDaysOld = 3
+        $h.Cfg_DefaultUserNoBgApps = $true; $h.Cfg_PrintIsolationPolicy = $true; $h.Cfg_PrintIsolateType3 = $true; $h.TempDaysOld = 3
         $h.Cfg_Pagefile = ($ram -ge 8)
         $h.PagefileSizeGB = if ($ram -le 16) { [int][Math]::Max(8, $ram) } else { [int][Math]::Min([Math]::Max([Math]::Ceiling($ram / 2), 16), 32) }
         $h.Cfg_RepairV7Rss = ($users -eq 0)
@@ -792,7 +793,7 @@ function Get-ProfileValues {
     $h.Desc = switch ($Name) {
         'Leve'   { "LEVE: so ajustes imediatos e reversiveis. TEMP > 14 dias. Ideal para testar em producao." }
         'Padrao' { "PADRAO (recomendado): Leve + servicos por usuario, prioridade de CPU, NTFS, perfil Default, TEMP > 7 dias." }
-        'Maximo' { "MAXIMO: Padrao + pagefile fixo de $($h.PagefileSizeGB) GB, isolamento de impressao, UWP sem 2o plano, TEMP > 3 dias." + $(if ($h.Cfg_RepairV7Rss) { ' Reativa RSS (servidor vazio).' } else { ' RSS fica de fora porque ha usuarios conectados.' }) }
+        'Maximo' { "MAXIMO: Padrao + pagefile fixo de $($h.PagefileSizeGB) GB, drivers de impressora Tipo 3 isolados, UWP sem 2o plano, TEMP > 3 dias." + $(if ($h.Cfg_RepairV7Rss) { ' Reativa RSS (servidor vazio).' } else { ' RSS fica de fora porque ha usuarios conectados.' }) }
     }
     $h.Desc += "  (Calculado para $ram GB de RAM e $users sessao(oes).)"
     return $h
@@ -866,6 +867,7 @@ function Build-PageOptimize {
     [void]$row2.Children.Add((New-ActionButton 'Simular (nao altera nada)' 'opt_sim' 'Act'))
     [void]$row2.Children.Add((New-ActionButton 'Aplicar otimizacao' 'opt_apply' 'Primary'))
     [void]$s2.Panel.Children.Add($row2)
+    [void]$s2.Panel.Children.Add((New-TB 'Isolamento dos drivers Tipo 3: o mesmo que Gerenciamento de Impressao > Drivers > Definir isolamento > Isolado. A suite nao reinicia o Spooler; para valer na hora, use Reparos > Reiniciar o Spooler (confirmacao digitada).' 11 '#8B949E' -Margin '0,0,0,4'))
     [void]$s2.Panel.Children.Add((New-TB 'Ao aplicar: backup de tudo em C:\Logs\WTS_Backup (desfaz em Ferramentas > Rollback) e medicao antes x depois no relatorio.' 11 '#8B949E' -Margin '0,0,0,6'))
     [void]$root.Children.Add($s2.Border)
     return $root
