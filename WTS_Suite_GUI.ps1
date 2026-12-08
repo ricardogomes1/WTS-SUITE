@@ -945,6 +945,20 @@ function Build-PageRepair {
     [void]$r4.Children.Add((New-ActionButton 'Remover trabalhos de impressao travados' 'rep_printq'))
     [void]$s3.Panel.Children.Add($r4); [void]$root.Children.Add($s3.Border)
 
+    $sS = New-Section 'StorSvc (Servico de Armazenamento) com RAM/CPU alta' 'Sintoma: "Host de Servico: Sistema Local (Restrito a Rede) > Servico de Armazenamento" com GBs de RAM e varios nucleos; Restart-Service trava em STOP_PENDING. O reparo isola o StorSvc em processo proprio, volta o inicio para Manual (nunca desabilita) e encerra o processo travado; o Windows religa sozinho. Se o processo for compartilhado (ex.: UmRdpService, redirecionamento RDP), esses servicos param por segundos e sao religados.'
+    $rS = New-Row
+    [void]$rS.Children.Add((New-ActionButton 'Diagnosticar StorSvc' 'stor_diag'))
+    [void]$rS.Children.Add((New-ActionButton 'Reparar StorSvc' 'stor_fix' 'Danger'))
+    [void]$sS.Panel.Children.Add($rS)
+    $rS2 = New-Row
+    $script:StorLimit = New-Field 'Vigia: limite (MB):' '2048' 70
+    [void]$rS2.Children.Add($script:StorLimit.Panel)
+    [void]$rS2.Children.Add((New-ActionButton 'Instalar vigia (a cada 5 min)' 'stor_watch'))
+    [void]$rS2.Children.Add((New-ActionButton 'Remover vigia' 'stor_unwatch'))
+    [void]$sS.Panel.Children.Add($rS2)
+    [void]$sS.Panel.Children.Add((New-TB 'O vigia roda como SYSTEM a partir de C:\ProgramData\WTS_Suite (pasta protegida) e so encerra o StorSvc se ele estiver em processo proprio. Log: C:\Logs\Vigia-StorSvc.log.' 11 '#8B949E' -Margin '0,0,0,6'))
+    [void]$root.Children.Add($sS.Border)
+
     $s4 = New-Section 'Acoes de alto impacto' 'Pedem confirmacao digitada.'
     $r5 = New-Row
     [void]$r5.Children.Add((New-ActionButton 'Reiniciar o Spooler' 'rep_spooler' 'Danger'))
@@ -1557,6 +1571,16 @@ $Actions = @{
                           $c = [bool]$script:RepCatroot.IsChecked
                           if (-not (Ask-YesNo ("Para wuauserv/BITS/UsoSvc por ~1 min e renomeia SoftwareDistribution." + $(if ($c) { "`nTambem para o CryptSvc por segundos e renomeia catroot2." } else { '' }) + "`nNao afeta logon, impressao nem rede. Continuar?"))) { return $null }
                           @{ Answers = @($c) } } }
+    stor_diag       = @{ T = 'StorSvc: diagnostico'; B = '$null = Diag-StorSvc' }
+    stor_fix        = @{ T = 'StorSvc: reparo'; B = 'Repair-StorSvc'; Pre = {
+                          $u = if ($script:Dash) { [int]$script:Dash.SessAct + [int]$script:Dash.SessDisc } else { '?' }
+                          if (-not (Ask-Typed 'ISOLAR' "Reparar o StorSvc com $u sessao(oes)?`n- Configura type= own e start= demand (com backup; desfaz pelo Rollback).`n- Encerra o processo svchost do StorSvc. Se for compartilhado (ex.: UmRdpService), esses servicos param por segundos e sao religados: unidades/impressoras redirecionadas podem sumir ate o usuario reconectar.`n- Servicos criticos no mesmo processo cancelam o reparo.`n- Nunca desabilita o StorSvc.")) { return $null }
+                          @{ Typed = @('ISOLAR'); Answers = @($true) } } }
+    stor_watch      = @{ T = 'StorSvc: instalar vigia'; B = 'Install-StorSvcWatch -LimitMB $GuiLimit'; Pre = {
+                          $l = 2048; if (-not [int]::TryParse($script:StorLimit.Box.Text, [ref]$l) -or $l -lt 256) { Show-Msg 'Limite invalido (minimo 256 MB).' 'Warning'; return $null }
+                          if (-not (Ask-YesNo "Instalar o vigia do StorSvc?`nA cada 5 min, como SYSTEM: se o StorSvc passar de $l MB e estiver em processo proprio, encerra e religa (com log).")) { return $null }
+                          @{ Vars = @{ GuiLimit = $l } } } }
+    stor_unwatch    = @{ T = 'StorSvc: remover vigia'; B = 'Remove-StorSvcWatch'; Confirm = 'Remover o vigia do StorSvc?' }
     rep_printq      = @{ T = 'Fila de impressao'; B = 'Repair-PrintQueue'; Confirm = 'Remove SOMENTE trabalhos em ERRO ha mais de 4 h (lista no log). O Spooler nao e reiniciado. Continuar?' }
     rep_spooler     = @{ T = 'Reiniciar Spooler'; B = '$script:GuiAnswers.Clear(); $script:Sessions = Get-SessionSummary; if ($script:Sessions.Total -eq 0) { $script:GuiAnswers.Enqueue($true) }; $script:GuiAnswers.Enqueue([bool]$GuiSpoolClean); Repair-SpoolerRestart'; Pre = {
                           $u = if ($script:Dash) { [int]$script:Dash.SessAct + [int]$script:Dash.SessDisc } else { '?' }

@@ -1,4 +1,4 @@
-﻿# WTS Suite 11.6: resumo
+﻿# WTS Suite 11.7: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -24,7 +24,7 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Sessões e processos | Consumo por usuário (CPU, RAM, memória privada, handles, rdpclip), top 60 processos com alerta de vazamento, rdpclip por usuário. Atualiza a cada 5 s. Enviar mensagem, desconectar, logoff e encerrar processo |
 | Otimização | Perfis Leve, Padrão e Máximo, com valores calculados pela RAM e pelo número de usuários. Cada ajuste pode ser desmarcado. Simular e Aplicar |
 | Heap / TSplus | Valores recomendados calculados, Simular e Aplicar |
-| Reparos do Windows | Saúde rápida, DISM, SFC, CHKDSK leitura, WinSxS, WMI, Windows Update, fila de impressão, Spooler, CHKDSK no boot |
+| Reparos do Windows | Saúde rápida, DISM, SFC, CHKDSK leitura, WinSxS, WMI, Windows Update, fila de impressão, StorSvc, Spooler, CHKDSK no boot |
 | Domínio e DNS | Diagnóstico, canal seguro, senha da conta de computador, hora, cache DNS, troca de DNS por placa |
 | Diagnósticos | Diagnóstico completo, logon lento, telas azuis, "é seguro reiniciar?", RDP/clipboard |
 | Perfis de usuário | Lista e exclui perfis antigos ou temporários |
@@ -69,6 +69,31 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
   - Reiniciar interrompe impressões em andamento, e as impressoras redirecionadas somem até cada usuário reconectar.
 - **Backup e rollback:** o valor anterior vai para o backup JSON. O Rollback devolve exatamente o que estava antes.
 
+## Reparo do StorSvc (11.7)
+
+Procedimento validado em produção em 08/12/2026, para quando o "Serviço de Armazenamento" (StorSvc) consome muita RAM e CPU.
+
+**Sintomas:**
+- No Gerenciador de Tarefas, aparece "Host de Serviço: Sistema Local (Restrito à Rede)" > Serviço de Armazenamento com vários GB de RAM e vários núcleos. No caso real: 15 GB e cerca de 4 núcleos, com handles baixos.
+- `Restart-Service` trava em STOP_PENDING.
+- `Get-Volume` falha com 0x80041031.
+- O log Storsvc/Diagnostic mostra rajadas de eventos 1003.
+
+| Opção | O que faz |
+|---|---|
+| Diagnóstico (só leitura; também entra no diagnóstico completo) | Mostra PID, caminho e linha de comando do svchost, RAM, CPU (média de núcleos), handles e tipo de início (Auto é anormal). Mostra se o processo é compartilhado e com quais serviços (ex.: UmRdpService, o redirecionamento RDP), rajadas do evento 1003 nas últimas 24 h e o teste do `Get-Volume`. Para a causa raiz: volumes sem letra (VHDX de perfil), cópias VSS, gatilhos (`qtriggerinfo`), recuperação (`qfailure`) e o log do vigia |
+| Reparo | `sc config StorSvc type= own start= demand`, encerra o processo travado e religa os serviços que dividiam o processo. O Windows religa o StorSvc sozinho por gatilho. Depois, valida por 1 minuto. **Nunca desabilita o StorSvc** |
+| Vigia | Tarefa a cada 5 min como SYSTEM: se o StorSvc passar do limite (padrão 2048 MB), encerra e religa, com log em `C:\Logs\Vigia-StorSvc.log` |
+
+- **Confirmação do reparo:**
+  - Na interface, é preciso digitar ISOLAR.
+  - No console, também, quando o processo é compartilhado e há usuários conectados. Nos outros casos, o console pede só uma confirmação.
+  - Se o processo for compartilhado com o UmRdpService, unidades e impressoras redirecionadas podem sumir até o usuário reconectar. As sessões não caem.
+  - Se o mesmo processo tiver um serviço crítico (TermService, RPC, DNS, WMI, rede etc.), o reparo é cancelado.
+- **Backup e rollback:** o tipo e o início anteriores do serviço vão para o backup. O Rollback volta com `sc config`.
+- **Vigia em pasta protegida:** o script do vigia fica em `C:\ProgramData\WTS_Suite` e não em `C:\Scripts`. Em pastas criadas na raiz do C:, os usuários comuns conseguem alterar arquivos. Como a tarefa roda como SYSTEM, um usuário do RDS poderia trocar o script e ganhar acesso total. O diagnóstico avisa se achar a tarefa antiga `\Vigia-StorSvc` apontando para `C:\Scripts`.
+- O vigia só encerra o StorSvc se ele estiver em processo próprio. Se estiver compartilhado, só registra no log, para não derrubar o redirecionamento RDP.
+
 ## Instaladores na pasta (11.6)
 
 Deixe os instaladores na mesma pasta do `WTS_Suite.ps1`. A suíte procura pelo padrão do nome, então versões novas funcionam sem mudar o script:
@@ -111,7 +136,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 | 2 | Otimização: SIMULAR | Não |
 | 3 | Otimização: APLICAR (com backup). No fim, oferece instalar `virt-viewer*.msi` e `virtio-win-guest-tools*.exe` da pasta | Sim, seguro com usuários. O VirtIO só instala sem usuários conectados |
 | 4 | Desktop heap / SessionViewSize / TSplus | Sim, vale após reboot |
-| 5 | Reparo do Windows: saúde rápida, DISM, SFC, CHKDSK leitura, reset do WU, WMI, fila de impressão, WinSxS, CHKDSK no boot, reinício do Spooler | Só com confirmação |
+| 5 | Reparo do Windows: saúde rápida, DISM, SFC, CHKDSK leitura, reset do WU, WMI, fila de impressão, WinSxS, CHKDSK no boot, reinício do Spooler, StorSvc (13 a 16) | Só com confirmação |
 | 6 | Domínio: diagnóstico, canal seguro, senha da conta de computador, hora, DNS | Só com confirmação |
 | 7 | Logon lento: tempo de GPO por usuário, extensões lentas, perfis temporários/.bak, NTUSER grandes, AppReadiness + zip | Não |
 | 8 | BSOD/travamentos + "é seguro reiniciar?" + SFC /verifyonly | Não |

@@ -49,7 +49,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.6'
+$script:SuiteVersion = '11.7'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -1319,6 +1319,7 @@ function Run-AllAudits {
     Invoke-Module 'Auditoria: eventos'              $Aud_Events { Aud-Events }
     Invoke-Module 'Auditoria: AD/DNS/hora'          $Aud_AD { Aud-AD }
     Invoke-Module 'Auditoria: impressao'            $true { Aud-Spooler }
+    Invoke-Module 'Auditoria: StorSvc (armazenamento)' $true { $null = Diag-StorSvc }
     Invoke-Module 'Auditoria: Oracle'               $Aud_Oracle { Aud-Oracle }
     Invoke-Module 'Auditoria: Windows Update'       $Aud_WindowsUpdate { Aud-WindowsUpdate }
     Invoke-Module 'Auditoria: DiskSpd'              $Run_DiskSpd { Aud-DiskSpd } 'Desativado (teste pesado; ative $Run_DiskSpd fora do expediente)'
@@ -1537,6 +1538,10 @@ function Show-RepairMenu {
         Write-Host ' 10. Limpeza do WinSxS (StartComponentCleanup)              [pesado]'
         Write-Host ' 11. Agendar CHKDSK /F no proximo reboot                    [EXIGE REBOOT]' -ForegroundColor Yellow
         Write-Host ' 12. Reiniciar o Spooler (avisa impacto; confirmacao forte com usuarios)' -ForegroundColor Yellow
+        Write-Host ' 13. StorSvc (Servico de Armazenamento): diagnostico           [leitura]'
+        Write-Host ' 14. StorSvc: isolar, voltar para Manual e encerrar o processo travado' -ForegroundColor Yellow
+        Write-Host ' 15. StorSvc: instalar vigia (encerra/religa acima de 2 GB, a cada 5 min)'
+        Write-Host ' 16. StorSvc: remover vigia'
         Write-Host '  0. Voltar (gera relatorio do que foi feito)'
         $o = Read-Host 'Opcao'
         $script:Sessions = Get-SessionSummary
@@ -1553,6 +1558,10 @@ function Show-RepairMenu {
             '10' { Repair-ComponentCleanup }
             '11' { Repair-ChkdskSchedule }
             '12' { Repair-SpoolerRestart }
+            '13' { $null = Diag-StorSvc }
+            '14' { Repair-StorSvc }
+            '15' { $l = Read-Host '  Limite em MB (Enter = 2048)'; if ($l -notmatch '^\d+$') { $l = 2048 }; if (Confirm-Action "  Instalar o vigia (limite $l MB, a cada 5 min, como SYSTEM)?") { Install-StorSvcWatch -LimitMB ([int]$l) } }
+            '16' { Remove-StorSvcWatch }
             '0'  { return }
             default { Write-Host 'Opcao invalida.' -ForegroundColor Yellow }
         }
@@ -2770,6 +2779,13 @@ function Invoke-Rollback {
                     Initialize-SpoolApi
                     if ($c.Existed) { [WtsSpool]::Set('PrintDriverIsolationGroups', [string]$c.Old) } else { [WtsSpool]::Delete('PrintDriverIsolationGroups') }
                     Write-Log '  Isolamento dos drivers de impressao restaurado (vale no proximo reinicio do Spooler)' 'Green'
+                }
+                'SvcConfig'     {
+                    $type = if (([int]$c.OldType -band 0x20) -ne 0) { 'share' } else { 'own' }
+                    $start = switch ([int]$c.OldStart) { 2 { if ([int]$c.OldDelayed -eq 1) { 'delayed-auto' } else { 'auto' } } 3 { 'demand' } 4 { 'disabled' } default { 'demand' } }
+                    $o = & sc.exe config $c.Name type= $type start= $start 2>&1
+                    if ($LASTEXITCODE -ne 0) { throw "sc config: $o" }
+                    Write-Log "  $($c.Name): tipo $type, inicio $start (como antes)" 'Green'
                 }
                 'FileCopy'      { Copy-Item -LiteralPath $c.Copy -Destination $c.Original -Force -ErrorAction Stop; Write-Log "  Arquivo restaurado: $($c.Original)" 'Green' }
                 default         { throw "Tipo desconhecido: $($c.Type)" }
@@ -4333,6 +4349,181 @@ function Offer-SpoolerRestartAfterIsolation {
         $script:Sessions = Get-SessionSummary
         Repair-SpoolerRestart
     }
+}
+
+# ==============================================================================
+# >>>>>>>>>>  STORSVC (Servico de Armazenamento) COM RAM/CPU EXCESSIVA  <<<<<<<<<<<<<<
+# ==============================================================================
+# Procedimento validado em producao (08/12/2026). Nunca desabilita o StorSvc: so isola
+# em processo proprio, volta o inicio para Manual e encerra o processo travado.
+$script:StorSvcWatchTask = 'Vigia-StorSvc'
+$script:StorSvcWatchFile = Join-Path $script:ConfigDir 'Vigia-StorSvc.ps1'
+$script:StorSvcWatchLog  = Join-Path $logPath 'Vigia-StorSvc.log'
+# Servicos que NUNCA podem cair junto (se estiverem no mesmo svchost, a correcao e cancelada)
+$script:StorSvcNoKill = @('TermService', 'SessionEnv', 'RpcSs', 'RpcEptMapper', 'DcomLaunch', 'Dhcp', 'Dnscache', 'LanmanServer', 'LanmanWorkstation', 'Winmgmt', 'EventLog', 'Netlogon', 'NlaSvc', 'nsi', 'BFE', 'mpssvc', 'Schedule', 'ProfSvc', 'gpsvc', 'UserManager', 'Spooler')
+
+function Get-StorSvcState {
+    $s = Get-CimInstance Win32_Service -Filter "Name='StorSvc'" -ErrorAction SilentlyContinue
+    if (-not $s) { return $null }
+    $o = [ordered]@{ Svc = $s; PID = [int]$s.ProcessId; State = $s.State; StartMode = $s.StartMode; Path = ''; CmdLine = ''; Own = $false; Shared = @(); WSMB = 0; CPU = 0; Handles = 0; Start = $null; ScType = '' }
+    $q = (& sc.exe qc StorSvc 2>$null) -join "`n"
+    if ($q -match 'TYPE\s*:\s*(\w+)\s+(\S+)') { $o.ScType = "$($Matches[1]) $($Matches[2])"; $o.Own = ($Matches[2] -match 'OWN') }
+    if ($o.PID -gt 0) {
+        $pr = Get-CimInstance Win32_Process -Filter "ProcessId=$($o.PID)" -ErrorAction SilentlyContinue
+        if ($pr) { $o.Path = $pr.ExecutablePath; $o.CmdLine = $pr.CommandLine }
+        $o.Shared = @(Get-CimInstance Win32_Service -Filter "ProcessId=$($o.PID)" -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'StorSvc' } | ForEach-Object { [pscustomobject]@{ Name = $_.Name; State = $_.State; DisplayName = $_.DisplayName } })
+        $p = Get-Process -Id $o.PID -ErrorAction SilentlyContinue
+        if ($p) { $o.WSMB = [int]($p.WorkingSet64 / 1MB); $o.CPU = [Math]::Round($p.CPU, 0); $o.Handles = $p.HandleCount; $o.Start = $p.StartTime }
+    }
+    return [pscustomobject]$o
+}
+
+function Diag-StorSvc {
+    $sec = 'StorSvc (Servico de Armazenamento)'
+    $st = Get-StorSvcState
+    if (-not $st) { Add-Audit $sec 'Servico' 'INFO' 'StorSvc nao existe neste Windows'; return $null }
+    $lvl = if ($st.WSMB -ge 2048) { 'CRITICO' } elseif ($st.WSMB -ge 1024) { 'ALERTA' } else { 'OK' }
+    $age = if ($st.Start) { [Math]::Max(1, ((Get-Date) - $st.Start).TotalMinutes) } else { 0 }
+    $cores = if ($age -gt 0) { [Math]::Round($st.CPU / ($age * 60), 2) } else { 0 }
+    Add-Audit $sec 'Consumo' $lvl ("PID {0} | {1} | RAM {2:N0} MB | CPU {3:N0} s (media {4} nucleo(s) desde {5}) | handles {6}" -f $st.PID, $st.State, $st.WSMB, $st.CPU, $cores, $(if ($st.Start) { $st.Start.ToString('dd/MM HH:mm') } else { '?' }), $st.Handles)
+    if ($st.WSMB -ge 1024 -and $st.Handles -lt 2000) { Add-Audit $sec 'Padrao' 'ALERTA' 'Memoria alta com poucos handles: crescimento de memoria (nao vazamento de handles), igual ao caso validado.' }
+    Add-Audit $sec 'Inicio' $(if ($st.StartMode -eq 'Auto') { 'ALERTA' } else { 'OK' }) $(if ($st.StartMode -eq 'Auto') { 'Automatico (o padrao do Windows e Manual, iniciado por gatilho). Alguem ou alguma ferramenta alterou.' } else { $st.StartMode })
+    if ($st.State -match 'Stop Pending') { Add-Audit $sec 'Estado' 'CRITICO' 'Preso em STOP_PENDING: Restart-Service nao resolve. Use o reparo (isolar + encerrar o processo).' }
+    if ($st.PID -gt 0) {
+        $legit = $st.Path -ieq "$env:SystemRoot\System32\svchost.exe" -and $st.CmdLine -match '(?i)-k\s+LocalSystemNetworkRestricted'
+        Add-Audit $sec 'Processo' $(if ($legit) { 'OK' } else { 'ALERTA' }) ("{0} {1}" -f $st.Path, $(if ($st.CmdLine) { "| $($st.CmdLine)" } else { '' }))
+        if ($st.Shared.Count -gt 0) {
+            $names = ($st.Shared | ForEach-Object { $_.Name }) -join ', '
+            Add-Audit $sec 'Processo compartilhado' 'ALERTA' "O svchost do StorSvc tambem roda: $names. Encerrar o processo derruba esses servicos por alguns segundos$(if ($names -match 'UmRdpService') { ' (UmRdpService = redirecionamento de unidades/impressoras do RDP)' })."
+        } else { Add-Audit $sec 'Processo compartilhado' 'OK' 'StorSvc ja roda em processo proprio' }
+    }
+    Add-Audit $sec 'Tipo (sc qc)' 'INFO' $st.ScType
+    try {
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Storsvc/Diagnostic'; Id = 1003; StartTime = (Get-Date).AddHours(-24) } -ErrorAction Stop)
+        if ($ev.Count -gt 0) {
+            $bursts = $ev | Group-Object { $_.TimeCreated.ToString('dd/MM HH') + ':' + ([int]($_.TimeCreated.Minute / 10) * 10).ToString('00') } | Where-Object { $_.Count -ge 10 } | Sort-Object Name
+            $txt = if ($bursts) { 'rajadas: ' + (($bursts | ForEach-Object { "$($_.Name) ($($_.Count))" }) -join ', ') } else { 'sem rajadas' }
+            Add-Audit $sec 'Eventos 1003 (24 h)' $(if ($bursts) { 'ALERTA' } else { 'INFO' }) "$($ev.Count) evento(s); $txt. Compare com horario de backup e logoffs."
+        } else { Add-Audit $sec 'Eventos 1003 (24 h)' 'OK' 'Nenhum' }
+    } catch { Add-Audit $sec 'Eventos 1003' 'INFO' 'Log Microsoft-Windows-Storsvc/Diagnostic vazio ou desativado' }
+    try { $null = Get-Volume -ErrorAction Stop | Select-Object -First 1; Add-Audit $sec 'Provedor WMI de armazenamento' 'OK' 'Get-Volume responde' }
+    catch {
+        $hr = if ($_.Exception.HResult) { '0x{0:X8}' -f $_.Exception.HResult } else { '' }
+        Add-Audit $sec 'Provedor WMI de armazenamento' 'ALERTA' "Get-Volume falhou: $($_.Exception.Message) $hr (0x80041031 = propriedade invalida no provedor/volume)"
+    }
+    # Causa raiz (pendente): volumes, VSS, gatilhos e recuperacao
+    $vols = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue)
+    $noLetter = @($vols | Where-Object { -not $_.DriveLetter })
+    Add-Audit $sec 'Volumes' $(if ($noLetter.Count -gt 10) { 'ALERTA' } else { 'INFO' }) ("{0} volume(s), {1} sem letra{2}" -f $vols.Count, $noLetter.Count, $(if ($noLetter.Count -gt 10) { '. Muitos volumes sem letra: VHDX de perfil (UPD/FSLogix) ou snapshots orfaos' } else { '' }))
+    try {
+        $sh = @(& vssadmin.exe list shadows 2>$null | Select-String -Pattern 'Shadow Copy Volume|Volume de c.pia de sombra').Count
+        Add-Audit $sec 'Copias de sombra (VSS)' $(if ($sh -gt 20) { 'ALERTA' } else { 'INFO' }) "$sh copia(s)"
+    } catch { }
+    $trig = (& sc.exe qtriggerinfo StorSvc 2>$null | Where-Object { $_ -match '\S' } | Select-Object -Skip 1) -join ' | '
+    if ($trig) { Add-Audit $sec 'Gatilhos (qtriggerinfo)' 'INFO' (($trig -replace '\s{2,}', ' ').Substring(0, [Math]::Min(300, ($trig -replace '\s{2,}', ' ').Length))) }
+    $fail = (& sc.exe qfailure StorSvc 2>$null | Where-Object { $_ -match 'RESET|ACTIONS|REINICIA|A..ES' }) -join ' | '
+    if ($fail) { Add-Audit $sec 'Recuperacao (qfailure)' 'INFO' ($fail -replace '\s{2,}', ' ') }
+    $w = Get-ScheduledTask -TaskName $script:StorSvcWatchTask -TaskPath $script:ScheduleTaskPath -ErrorAction SilentlyContinue
+    $old = Get-ScheduledTask -TaskName 'Vigia-StorSvc' -TaskPath '\' -ErrorAction SilentlyContinue
+    Add-Audit $sec 'Vigia agendado' 'INFO' $(if ($w) { "Ativo ($($w.State)), log $($script:StorSvcWatchLog)" } elseif ($old) { 'Tarefa manual \Vigia-StorSvc encontrada (fora da suite)' } else { 'Nao instalado' })
+    if ($old) {
+        $act = ($old.Actions | ForEach-Object { $_.Arguments }) -join ' '
+        if ($act -match '(?i)C:\\Scripts') { Add-Audit $sec 'Vigia antigo em C:\Scripts' 'ALERTA' 'A tarefa roda como SYSTEM um script em C:\Scripts. Em C:\ os usuarios comuns podem alterar subpastas: um usuario do RDS poderia trocar o script e ganhar SYSTEM. Use o vigia da suite (pasta protegida) e remova a tarefa antiga.' }
+    }
+    if (Test-Path -LiteralPath $script:StorSvcWatchLog) {
+        $last = @(Get-Content -LiteralPath $script:StorSvcWatchLog -Tail 5 -ErrorAction SilentlyContinue)
+        if ($last.Count -gt 0) { Add-Audit $sec 'Ultimas acoes do vigia' 'INFO' ($last -join ' | ') }
+    }
+    if ($st.WSMB -ge 1024 -or $st.State -match 'Pending') { Add-Recommendation 'StorSvc com consumo alto/travado: use Reparos > StorSvc (isola em processo proprio, volta para Manual e encerra o processo; o Windows religa por gatilho).' }
+    return $st
+}
+
+function Repair-StorSvc {
+    $script:CurrentModule = 'StorSvc'
+    $st = Diag-StorSvc
+    if (-not $st) { return }
+    $block = @($st.Shared | Where-Object { $script:StorSvcNoKill -contains $_.Name })
+    if ($block.Count -gt 0) { Add-Audit 'StorSvc' 'Reparo' 'CRITICO' "Cancelado: o processo tambem hospeda $($block.Name -join ', '). Encerrar derrubaria servicos criticos. Isole com sc.exe config StorSvc type= own e reinicie o servidor fora do expediente."; return }
+    $sharedNames = @($st.Shared | ForEach-Object { $_.Name })
+    $runningShared = @($st.Shared | Where-Object { $_.State -eq 'Running' } | ForEach-Object { $_.Name })
+    $effect = if ($st.PID -le 0) { 'Nenhum (servico nao esta rodando): so ajusta a configuracao' }
+              elseif ($sharedNames.Count -gt 0) { "Encerra o svchost compartilhado: $($sharedNames -join ', ') param por segundos e sao religados$(if ($sharedNames -contains 'UmRdpService') { '. UmRdpService = redirecionamento RDP: unidades/impressoras redirecionadas podem sumir para quem estiver conectado ate reconectar' })" }
+              else { 'Encerra so o processo do StorSvc. Sessoes nao caem; o Windows religa o servico por gatilho' }
+    Write-Host ''
+    Write-Host ("  StorSvc: PID {0}, {1:N0} MB, estado {2}, inicio {3}, {4}" -f $st.PID, $st.WSMB, $st.State, $st.StartMode, $(if ($sharedNames.Count) { "processo compartilhado com $($sharedNames -join ', ')" } else { 'processo proprio' })) -ForegroundColor Cyan
+    if (-not (Show-ImpactAndConfirm 'Isolar o StorSvc (type= own, start= demand) e encerrar o processo travado' $effect 'Segundos' 'Nao' $(if ($sharedNames.Count -gt 0) { 'Possivel perda momentanea de redirecionamento RDP' } else { 'Nenhum' }))) { return }
+    $sess = Get-SessionSummary
+    if ($st.PID -gt 0 -and $sharedNames.Count -gt 0 -and $sess.Total -gt 0) {
+        if (-not (Confirm-Typed 'ISOLAR' "O processo e compartilhado e ha $($sess.Total) sessao(oes). Quem usa unidades/impressoras redirecionadas pode precisar reconectar.")) { return }
+    } elseif (-not (Confirm-Action '  Confirmar o reparo do StorSvc?')) { return }
+    $script:DryRun = $false
+    # Backup da configuracao (tipo e inicio) para o Rollback
+    $reg = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\StorSvc' -ErrorAction SilentlyContinue
+    Add-Backup 'SvcConfig' @{ Name = 'StorSvc'; OldType = [int]$reg.Type; OldStart = [int]$reg.Start; OldDelayed = [int]$reg.DelayedAutostart }
+    $out = & sc.exe config StorSvc type= own start= demand 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "sc config falhou: $out" }
+    Record-Change 'StorSvc tipo/inicio' ("{0} / {1}" -f $st.ScType, $st.StartMode) 'OWN_PROCESS / Manual (demand)' 'Proximo inicio do servico'
+    if ($st.PID -gt 0) {
+        try { Stop-Process -Id $st.PID -Force -ErrorAction Stop; Record-Change "Processo svchost PID $($st.PID)" "$($st.WSMB) MB" 'encerrado' 'Imediato' }
+        catch { Write-Log "  Falha ao encerrar PID $($st.PID): $($_.Exception.Message)" 'Red' }
+        Start-Sleep -Seconds 3
+        foreach ($n in $runningShared) { Start-Service -Name $n -ErrorAction SilentlyContinue; Write-Log "  Servico $n religado" 'Green' }
+    }
+    # Validacao: 4 amostras de 15 s
+    Write-Log '  Validando por 1 minuto (o Windows religa o StorSvc sozinho por gatilho)...' 'DarkGray'
+    for ($i = 0; $i -lt 4; $i++) {
+        Start-Sleep -Seconds 15
+        $n = Get-StorSvcState
+        Write-Log ("  {0:HH:mm:ss}  StorSvc {1}  PID {2}  RAM {3:N0} MB  CPU {4} s" -f (Get-Date), $n.State, $n.PID, $n.WSMB, $n.CPU) 'Gray'
+    }
+    $n = Get-StorSvcState
+    Add-Audit 'StorSvc' 'Resultado' $(if ($n.WSMB -lt 512) { 'OK' } else { 'ALERTA' }) ("Agora: {0}, PID {1}, {2:N0} MB, inicio {3}, {4}" -f $n.State, $n.PID, $n.WSMB, $n.StartMode, $n.ScType)
+    Add-Recommendation 'StorSvc mantido em Manual (nao desabilite: compartilhamento de pastas e armazenamento dependem dele). Se voltar a crescer, instale o vigia (Reparos > Vigia do StorSvc) e investigue VHDX de perfil e snapshots VSS.'
+}
+
+function Install-StorSvcWatch {
+    param([int]$LimitMB = 2048, [int]$EveryMin = 5)
+    $dest = $script:ConfigDir
+    New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    Protect-SuiteFolder $dest
+    $body = @'
+# Vigia do StorSvc (WTS Suite). Encerra e religa o StorSvc se passar do limite.
+# So age se o StorSvc estiver em processo proprio (nunca derruba outros servicos).
+$limiteMB = __LIMIT__
+$log = '__LOG__'
+$svc = Get-CimInstance Win32_Service -Filter "Name='StorSvc'"
+if ($svc.ProcessId -gt 0) {
+    $p = Get-Process -Id $svc.ProcessId -ErrorAction SilentlyContinue
+    if ($p -and ($p.WorkingSet64 / 1MB) -gt $limiteMB) {
+        $outros = @(Get-CimInstance Win32_Service -Filter "ProcessId=$($svc.ProcessId)" | Where-Object { $_.Name -ne 'StorSvc' })
+        if ($outros.Count -gt 0) {
+            "{0:yyyy-MM-dd HH:mm:ss} StorSvc PID {1} com {2:N0} MB - NAO encerrado: processo compartilhado com {3}. Rode o reparo da suite." -f (Get-Date), $p.Id, ($p.WorkingSet64 / 1MB), (($outros | ForEach-Object Name) -join ', ') | Add-Content $log
+        } else {
+            "{0:yyyy-MM-dd HH:mm:ss} StorSvc PID {1} com {2:N0} MB - encerrado" -f (Get-Date), $p.Id, ($p.WorkingSet64 / 1MB) | Add-Content $log
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep 5
+            Start-Service StorSvc -ErrorAction SilentlyContinue
+        }
+    }
+}
+'@
+    $body = $body.Replace('__LIMIT__', [string]$LimitMB).Replace('__LOG__', $script:StorSvcWatchLog)
+    Set-Content -LiteralPath $script:StorSvcWatchFile -Value $body -Encoding UTF8
+    Protect-SuiteFolder $dest
+    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$($script:StorSvcWatchFile)`""
+    $t = New-ScheduledTaskTrigger -Once -At ((Get-Date).AddMinutes(1)) -RepetitionInterval (New-TimeSpan -Minutes $EveryMin) -RepetitionDuration ([TimeSpan]::FromDays(3650))
+    $pr = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $se = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 3) -MultipleInstances IgnoreNew -StartWhenAvailable
+    Register-ScheduledTask -TaskName $script:StorSvcWatchTask -TaskPath $script:ScheduleTaskPath -Action $a -Trigger $t -Principal $pr -Settings $se -Description "WTS Suite: encerra e religa o StorSvc se passar de $LimitMB MB (so se estiver em processo proprio). Log: $($script:StorSvcWatchLog)" -Force | Out-Null
+    Add-Audit 'StorSvc' 'Vigia' 'OK' "A cada $EveryMin min como SYSTEM, limite $LimitMB MB. Script em $($script:StorSvcWatchFile) (pasta protegida). Log em $($script:StorSvcWatchLog)."
+    $old = Get-ScheduledTask -TaskName 'Vigia-StorSvc' -TaskPath '\' -ErrorAction SilentlyContinue
+    if ($old) { Add-Recommendation 'Existe tambem a tarefa manual \Vigia-StorSvc (C:\Scripts). Remova-a para nao rodarem duas: Unregister-ScheduledTask -TaskName Vigia-StorSvc -TaskPath \ ' }
+}
+
+function Remove-StorSvcWatch {
+    $t = Get-ScheduledTask -TaskName $script:StorSvcWatchTask -TaskPath $script:ScheduleTaskPath -ErrorAction SilentlyContinue
+    if ($t) { Unregister-ScheduledTask -TaskName $script:StorSvcWatchTask -TaskPath $script:ScheduleTaskPath -Confirm:$false; Add-Audit 'StorSvc' 'Vigia' 'OK' 'Removido' }
+    else { Add-Audit 'StorSvc' 'Vigia' 'INFO' 'Nao estava instalado' }
 }
 
 # ==============================================================================
