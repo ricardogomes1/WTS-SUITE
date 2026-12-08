@@ -1,4 +1,4 @@
-﻿# WTS Suite 11.5: resumo
+﻿# WTS Suite 11.6: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -69,20 +69,23 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
   - Reiniciar interrompe impressões em andamento, e as impressoras redirecionadas somem até cada usuário reconectar.
 - **Backup e rollback:** o valor anterior vai para o backup JSON. O Rollback devolve exatamente o que estava antes.
 
-## Instaladores na pasta (11.3)
+## Instaladores na pasta (11.6)
 
 Deixe os instaladores na mesma pasta do `WTS_Suite.ps1`. A suíte procura pelo padrão do nome, então versões novas funcionam sem mudar o script:
 
 | Padrão | Exemplo | Como instala |
 |---|---|---|
 | `virt-viewer*.msi` (usa o mais novo) | `virt-viewer-x64-11.0-1.0.msi` | `msiexec /i ... /quiet /norestart`, com log em `C:\Logs` |
-| `*.msu` (todos) | `windows10.0-kb5029237-x64_....msu` | `wusa ... /quiet /norestart`, com log em `C:\Logs` |
+| `virtio-win-guest-tools*.exe` (usa o mais novo) | `virtio-win-guest-tools.exe` | `/install /quiet /norestart /log ...`, com log em `C:\Logs` |
 
-- **Quando:** ao **Aplicar** a otimização. No console, a suíte pergunta arquivo por arquivo. Na interface, marque os arquivos na página Otimização. No Simular, eles aparecem como "Oferecer". Com `-Yes`, só instala se `$Install_VirtViewer` / `$Install_LocalMsu` estiverem em `$true`.
-- **Antes de instalar:**
-  - Virt-Viewer: compara a versão do MSI com a instalada e pula se já estiver igual ou mais nova.
-  - .msu: confere se o KB já está instalado. Também confere se o pacote é x64 e se é para esta versão do Windows. Para isso, lê o nome do arquivo e o `pkgProperties.txt` de dentro do pacote ("Applies to"). Se não servir, só avisa no relatório. O próprio `wusa` faz a checagem final: o código 0x80240017 vira "não se aplica a este Windows".
-- **Reboot:** uma atualização .msu normalmente pede reboot. **A suíte nunca reinicia**: ela registra a pendência e recomenda reiniciar fora do expediente. A instalação do .msu usa CPU e disco por 5 a 60 minutos, mas não derruba as sessões.
+- **Quando:** ao **Aplicar** a otimização. No console, a suíte pergunta arquivo por arquivo. Na interface, marque os arquivos na página Otimização. No Simular, eles aparecem como "Oferecer". Com `-Yes`, só instala se `$Install_VirtViewer` / `$Install_VirtIO` estiverem em `$true`.
+- **Antes de instalar:** a suíte compara a versão do instalador com a que já está no Windows e pula se a instalada for igual ou mais nova.
+- **Virt-Viewer:** não afeta ninguém e não pede reboot.
+- **VirtIO (atenção):** o pacote atualiza os drivers de rede (NetKVM), disco e balloon. Ao trocar o driver de rede, **a placa reinicia e o RDP de todos cai por alguns segundos**. Por isso:
+  - a suíte só instala se o servidor for VM KVM/QEMU (dispositivos VirtIO presentes);
+  - a suíte só instala **sem nenhum usuário conectado**, e confere isso de novo imediatamente antes de instalar. Com usuários conectados, só avisa no relatório. `$VirtIOIgnoreSessions = $true` libera, mas derruba o RDP de quem estiver conectado.
+  - Rode na madrugada ou em janela de manutenção, de preferência pelo console local ou pelo console da nuvem, e não por RDP.
+- **Reboot:** o VirtIO normalmente pede reboot para os drivers de disco e balloon. **A suíte nunca reinicia**: ela registra a pendência e recomenda reiniciar fora do expediente.
 - Os instaladores não ficam no Git. O `.gitignore` bloqueia `*.msi`, `*.msu` e `*.exe`.
 
 ## Upgrades da versão 11.2
@@ -106,7 +109,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 |---|---|---|
 | 1 | Diagnóstico completo + HTML (hardware, sessões, RDS/TSplus, reboot pendente, config, eventos, AD, impressão, Oracle, Windows Update, WinThor) | Não |
 | 2 | Otimização: SIMULAR | Não |
-| 3 | Otimização: APLICAR (com backup). No fim, oferece instalar `virt-viewer*.msi` e `*.msu` da pasta | Sim, seguro com usuários. O .msu pode pedir reboot |
+| 3 | Otimização: APLICAR (com backup). No fim, oferece instalar `virt-viewer*.msi` e `virtio-win-guest-tools*.exe` da pasta | Sim, seguro com usuários. O VirtIO só instala sem usuários conectados |
 | 4 | Desktop heap / SessionViewSize / TSplus | Sim, vale após reboot |
 | 5 | Reparo do Windows: saúde rápida, DISM, SFC, CHKDSK leitura, reset do WU, WMI, fila de impressão, WinSxS, CHKDSK no boot, reinício do Spooler | Só com confirmação |
 | 6 | Domínio: diagnóstico, canal seguro, senha da conta de computador, hora, DNS | Só com confirmação |

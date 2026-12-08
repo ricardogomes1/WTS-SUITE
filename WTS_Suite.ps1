@@ -49,7 +49,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.5'
+$script:SuiteVersion = '11.6'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -107,12 +107,11 @@ $Run_DiskSpd              = $false  # Teste de disco PESADO (30 s, 4 threads). S
 $DiskSpdIgnoreSessions    = $false  # $true = roda mesmo com usuarios conectados (nao recomendado)
 
 # ---------- INSTALADORES OPCIONAIS (do V10) -----------------------------------
-$Install_VirtIO           = $false  # ATENCAO: atualiza driver de rede -> derruba RDP. Bloqueado com sessoes
+$Install_VirtIO           = $false  # Com -Yes: instala o virtio-win-guest-tools*.exe da pasta. Atualiza driver de rede -> RDP cai. Bloqueado com sessoes
 $Install_VirtViewer       = $false  # Com -Yes: instala o virt-viewer*.msi da pasta sem perguntar
-$Install_LocalMsu         = $false  # Com -Yes: instala os *.msu da pasta sem perguntar (pode exigir reboot)
-$Cfg_OfferLocalInstallers = $true   # Na otimizacao, oferece instalar virt-viewer*.msi e *.msu deixados na pasta do script
+$Cfg_OfferLocalInstallers = $true   # Na otimizacao, oferece instalar virt-viewer*.msi e virtio-win-guest-tools*.exe deixados na pasta do script
 $InstallerChoice          = $null   # Usado pela interface grafica (escolha por arquivo)
-$VirtIOIgnoreSessions     = $false
+$VirtIOIgnoreSessions     = $false  # $true = permite instalar VirtIO com usuarios conectados (o RDP deles CAI)
 
 # ---------- REPAROS (opcao 5 do menu) -----------------------------------------
 $Repair_LowPriority       = $true   # DISM/SFC rodam com prioridade abaixo do normal
@@ -123,8 +122,6 @@ $StuckJobHours            = 4       # Trabalhos de impressao em ERRO ha mais de 
 # ==============================================================================
 $basePath    = if ($PSScriptRoot) { $PSScriptRoot } else { 'C:\V10' }
 $diskSpdExe  = Join-Path $basePath 'DiskSpd\amd64\diskspd.exe'
-$virtioTools = Join-Path $basePath 'virtio-win-guest-tools.exe'
-$virtViewer  = Join-Path $basePath 'virt-viewer-x64-11.0-1.0.msi'
 
 $logPath     = 'C:\Logs'
 $backupDir   = Join-Path $logPath 'WTS_Backup'
@@ -910,25 +907,7 @@ function Opt-PrintIsolation {
     }
 }
 
-function Opt-InstallVirtIO {
-    if ($script:Sessions.Total -gt 0 -and -not $VirtIOIgnoreSessions) {
-        Add-Warn "VirtIO NAO instalado: ha $($script:Sessions.Total) sessao(oes). O instalador troca o driver de rede e derruba o RDP. Rode fora do expediente."
-        return
-    }
-    if (-not (Test-Path -LiteralPath $virtioTools)) { Add-Warn "Instalador nao encontrado: $virtioTools"; return }
-    if ($script:DryRun) { Record-Change 'VirtIO guest tools' '-' 'instalar' 'Pode exigir reboot'; return }
-    $p = Start-Process -FilePath $virtioTools -ArgumentList '/S' -Wait -PassThru -ErrorAction Stop
-    if ($p.ExitCode -notin @(0, 3010)) { throw "Instalador VirtIO retornou $($p.ExitCode)" }
-    Record-Change 'VirtIO guest tools' '-' "instalado (codigo $($p.ExitCode))" 'Pode exigir reboot'
-}
 
-function Opt-InstallVirtViewer {
-    if (-not (Test-Path -LiteralPath $virtViewer)) { Add-Warn "MSI nao encontrado: $virtViewer"; return }
-    if ($script:DryRun) { Record-Change 'Virt-Viewer' '-' 'instalar' 'Imediato'; return }
-    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/i `"$virtViewer`" /quiet /norestart" -Wait -PassThru -ErrorAction Stop
-    if ($p.ExitCode -notin @(0, 3010)) { throw "MSI retornou $($p.ExitCode)" }
-    Record-Change 'Virt-Viewer' '-' "instalado (codigo $($p.ExitCode))" 'Imediato'
-}
 
 # ==============================================================================
 # >>>>>>>>>>>>>>>>>>>>>>>>  DESKTOP HEAP / SESSION VIEW / TSPLUS  <<<<<<<<<<<<<<<<<<
@@ -2937,7 +2916,6 @@ function Run-Optimization {
     Invoke-Module 'Correcao de residuos do V7'     $Cfg_RepairV7 { Opt-RepairV7 }
     Invoke-Module 'Isolamento de impressao'        $Cfg_PrintIsolationPolicy { Opt-PrintIsolation }
     Invoke-Module 'Drivers antigos (Tipo 3) isolados' $Cfg_PrintIsolateType3 { Opt-IsolateType3Drivers }
-    Invoke-Module 'VirtIO'                         $Install_VirtIO { Opt-InstallVirtIO }
 
     if (-not $Simulate) {
         Write-Log 'Medindo o servidor DEPOIS (5 s)...' 'DarkGray'
@@ -2947,7 +2925,7 @@ function Run-Optimization {
         try { Add-HistoryPoint (Get-QuickMetrics) 'Otimizacao' } catch { }
     }
     # Instaladores deixados na pasta (depois da medicao, para nao distorcer o 'depois')
-    Invoke-Module 'Instaladores da pasta (MSI/MSU)' $Cfg_OfferLocalInstallers { Invoke-LocalInstallers }
+    Invoke-Module 'Instaladores da pasta (Virt-Viewer/VirtIO)' $Cfg_OfferLocalInstallers { Invoke-LocalInstallers }
     Offer-SpoolerRestartAfterIsolation
     # Auditorias leves ao final (sem DiskSpd e sem Windows Update, que sao demorados)
     $script:DryRun = $Simulate
@@ -4097,9 +4075,9 @@ function Show-UpdateConsole {
 # ==============================================================================
 # >>>>>>>>>>>>>>>>>>>>  INSTALADORES DEIXADOS NA PASTA DA SUITE  <<<<<<<<<<<<<<<<<<<<<
 # ==============================================================================
-# Procura por padrao de nome na pasta do script: virt-viewer*.msi e *.msu.
+# Procura por padrao de nome na pasta do script: virt-viewer*.msi e virtio-win-guest-tools*.exe.
 # Cada um so e instalado com confirmacao (console) ou marcado na interface.
-# NUNCA reinicia: msiexec /norestart e wusa /norestart.
+# NUNCA reinicia: msiexec /norestart e bundle /norestart. VirtIO bloqueado com usuarios conectados.
 
 function Get-MsiProperty {
     param([string]$Path, [string]$Property)
@@ -4125,40 +4103,6 @@ function Get-InstalledProgram {
     }
 }
 
-function Get-MsuInfo {
-    param([string]$Path)
-    $name = Split-Path $Path -Leaf
-    $o = [ordered]@{ Arquivo = $name; Caminho = $Path; KB = ''; Arch = ''; NtVersao = ''; AplicaA = ''; Instalado = $false; Compativel = $true; Motivo = '' }
-    if ($name -match '(?i)kb(\d{6,7})') { $o.KB = "KB$($Matches[1])" }
-    if ($name -match '(?i)-(x64|arm64|x86)[_\.-]') { $o.Arch = $Matches[1].ToLower() }
-    if ($name -match '(?i)^windows(\d+\.\d+)') { $o.NtVersao = $Matches[1] }
-    # O .msu traz um *-pkgProperties.txt com "Applies to" e "Processor Architecture"
-    $tmp = Join-Path $env:TEMP ("wts_msu_" + [guid]::NewGuid().ToString('N'))
-    try {
-        New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-        & expand.exe -F:*pkgProperties.txt "$Path" "$tmp" 2>&1 | Out-Null
-        $pp = Get-ChildItem -LiteralPath $tmp -Filter '*pkgProperties.txt' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($pp) {
-            $txt = Get-Content -LiteralPath $pp.FullName -Raw -ErrorAction SilentlyContinue
-            if ($txt -match '(?im)^\s*Applies to\s*=\s*"?([^"\r\n]+)') { $o.AplicaA = $Matches[1].Trim() }
-            if ($txt -match '(?im)^\s*Processor Architecture\s*=\s*"?([^"\r\n]+)') { $o.Arch = $Matches[1].Trim().ToLower() -replace 'amd64', 'x64' }
-            if (-not $o.KB -and $txt -match '(?im)^\s*KB Article Number\s*=\s*"?(\d+)') { $o.KB = "KB$($Matches[1])" }
-        }
-    } catch { } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
-    if ($o.KB -and (Get-HotFix -Id $o.KB -ErrorAction SilentlyContinue)) { $o.Instalado = $true; $o.Motivo = "$($o.KB) ja esta instalado" }
-    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-    $is64 = [Environment]::Is64BitOperatingSystem
-    if ($o.Arch -and $o.Arch -ne 'x64') { $o.Compativel = $false; $o.Motivo = "Pacote $($o.Arch); este servidor e x64" }
-    elseif (-not $is64) { $o.Compativel = $false; $o.Motivo = 'Sistema nao e 64 bits' }
-    elseif ($o.NtVersao -and $os -and -not $os.Version.StartsWith($o.NtVersao)) { $o.Compativel = $false; $o.Motivo = "Pacote para Windows NT $($o.NtVersao); este servidor e $($os.Version)" }
-    elseif ($o.AplicaA -and $os) {
-        $cap = $os.Caption
-        $yr = if ($cap -match '20(16|19|22|25)') { "20$($Matches[1])" } else { '' }
-        if ($o.AplicaA -match 'Server' -and $yr -and $o.AplicaA -notmatch $yr) { $o.Compativel = $false; $o.Motivo = "Pacote para '$($o.AplicaA)'; este servidor e $cap" }
-    }
-    if (-not $o.Motivo) { $o.Motivo = $(if ($o.AplicaA) { "Para: $($o.AplicaA)" } else { 'Compatibilidade final e conferida pelo proprio instalador' }) }
-    return [pscustomobject]$o
-}
 
 function Get-LocalInstallers {
     $dir = $basePath
@@ -4173,10 +4117,22 @@ function Get-LocalInstallers {
             Instalado = [bool]$same; Compativel = $true; Reboot = 'Nao'
             Motivo = $(if ($same) { "Ja instalado: $($have.Nome) $($have.Versao)" } elseif ($have) { "Atualiza $($have.Nome) $($have.Versao) para $ver" } else { 'Nao instalado' }) }
     }
-    foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter '*.msu' -File -ErrorAction SilentlyContinue | Sort-Object Name)) {
-        $m = Get-MsuInfo $f.FullName
-        $list += [pscustomobject]@{ Tipo = 'MSU'; Arquivo = $f.Name; Caminho = $f.FullName; Descricao = $(if ($m.KB) { "Atualizacao $($m.KB)" } else { 'Atualizacao do Windows' })
-            Instalado = $m.Instalado; Compativel = $m.Compativel; Reboot = 'Provavel'; Motivo = $m.Motivo }
+    foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter 'virtio-win-guest-tools*.exe' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)) {
+        $ver = ("$($f.VersionInfo.ProductVersion)" -replace '[^\d\.].*$', '').Trim('.')
+        $have = @(Get-InstalledProgram 'Virtio-win|virtio-win-guest-tools|Virtio-win-driver-installer') | Sort-Object { try { [version]$_.Versao } catch { [version]'0.0' } } -Descending | Select-Object -First 1
+        $same = $false
+        if ($have -and $ver) { try { $same = ([version]$have.Versao -ge [version]$ver) } catch { $same = ($have.Versao -eq $ver) } }
+        $kvm = $false
+        try { $kvm = [bool](Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object { $_.InstanceId -match 'VEN_1AF4' } | Select-Object -First 1) } catch { }
+        if (-not $kvm) { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue; $kvm = "$($cs.Manufacturer) $($cs.Model)" -match 'QEMU|Red Hat|oVirt|KVM|Nutanix|OpenStack' }
+        $sess = Get-SessionSummary
+        $ok = $true; $why = ''
+        if ($same) { $why = "Ja instalado: $($have.Nome) $($have.Versao)" }
+        elseif (-not $kvm) { $ok = $false; $why = 'Este servidor nao parece ser VM KVM/QEMU (nenhum dispositivo VirtIO). Nao instalado.' }
+        elseif ($sess.Total -gt 0 -and -not $VirtIOIgnoreSessions) { $ok = $false; $why = "Bloqueado: $($sess.Total) sessao(oes) conectada(s). O instalador atualiza o driver de rede (NetKVM): a placa reinicia e o RDP de todos CAI por alguns segundos. Rode sem usuarios (madrugada/manutencao)." }
+        else { $why = $(if ($have) { "Atualiza $($have.Nome) $($have.Versao) para $ver" } else { 'Nao instalado' }) }
+        $list += [pscustomobject]@{ Tipo = 'EXE'; Arquivo = $f.Name; Caminho = $f.FullName; Descricao = "VirtIO guest tools $ver"
+            Instalado = [bool]$same; Compativel = $ok; Reboot = 'Provavel'; Motivo = $why }
     }
     return $list
 }
@@ -4195,22 +4151,26 @@ function Install-LocalPackage {
             default { throw "msiexec retornou $code. Log: $log.log" }
         }
     } else {
-        Write-Log "  Instalando $($Item.Descricao). Pode levar de 5 a 60 min (CPU e disco altos); as sessoes continuam." 'Yellow'
-        $p = Start-Process -FilePath "$env:SystemRoot\System32\wusa.exe" -ArgumentList "`"$($Item.Caminho)`" /quiet /norestart /log:`"$log.evtx`"" -Wait -PassThru -ErrorAction Stop
+        # VirtIO guest tools (bundle WiX): checa de novo as sessoes imediatamente antes
+        $sess = Get-SessionSummary
+        if ($sess.Total -gt 0 -and -not $VirtIOIgnoreSessions) { throw "Cancelado: $($sess.Total) sessao(oes) conectada(s) agora. A troca do driver de rede derrubaria o RDP." }
+        Write-Log '  Instalando VirtIO guest tools. A placa de rede pode reiniciar (alguns segundos sem rede).' 'Yellow'
+        $p = Start-Process -FilePath $Item.Caminho -ArgumentList "/install /quiet /norestart /log `"$log.log`"" -Wait -PassThru -ErrorAction Stop
         $code = $p.ExitCode
         switch ($code) {
-            0           { Record-Change $Item.Descricao '-' 'instalado' 'Reboot pode ser necessario' }
-            3010        { Record-Change $Item.Descricao '-' 'instalado' 'REBOOT para concluir'; Add-Recommendation "$($Item.Descricao) instalado: REINICIE fora do expediente para concluir. A suite nao reinicia." }
-            2359302     { Add-Audit 'Instaladores' $Item.Descricao 'INFO' 'Ja estava instalado (wusa 0x240006)' }
-            -2145124329 { Add-Audit 'Instaladores' $Item.Descricao 'ALERTA' 'Nao se aplica a este Windows (wusa 0x80240017): versao, build ou pre-requisito (SSU) diferente' }
-            default     { throw ("wusa retornou {0} (0x{1:X8}). Log: {2}.evtx" -f $code, $code, $log) }
+            0       { Record-Change $Item.Descricao '-' 'instalado' 'Reboot recomendado (drivers de disco/memoria)'; Add-Recommendation 'VirtIO instalado: reinicie fora do expediente para os drivers de disco e balloon valerem. A suite nao reinicia.' }
+            3010    { Record-Change $Item.Descricao '-' 'instalado' 'REBOOT para concluir'; Add-Recommendation 'VirtIO pediu reboot. Reinicie fora do expediente. A suite nao reinicia.' }
+            1641    { Record-Change $Item.Descricao '-' 'instalado' 'REBOOT para concluir' }
+            1602    { Add-Audit 'Instaladores' $Item.Descricao 'INFO' 'Instalacao cancelada (1602)' }
+            1618    { throw 'Outra instalacao em andamento (1618). Tente de novo em alguns minutos.' }
+            default { throw "Instalador retornou $code. Log: $log.log" }
         }
     }
 }
 
 function Invoke-LocalInstallers {
     $items = @(Get-LocalInstallers)
-    if ($items.Count -eq 0) { Write-Log "  Nenhum instalador (virt-viewer*.msi ou *.msu) em $basePath" 'DarkGray'; return }
+    if ($items.Count -eq 0) { Write-Log "  Nenhum instalador (virt-viewer*.msi ou virtio-win-guest-tools*.exe) em $basePath" 'DarkGray'; return }
     $pending = @()
     foreach ($i in $items) {
         if ($i.Instalado) { Add-Audit 'Instaladores' $i.Arquivo 'OK' $i.Motivo; continue }
@@ -4218,16 +4178,16 @@ function Invoke-LocalInstallers {
         $pending += $i
     }
     foreach ($i in $pending) {
-        $eff = if ($i.Tipo -eq 'MSU') { 'Pode exigir REBOOT (a suite nao reinicia)' } else { 'Imediato' }
+        $eff = if ($i.Tipo -eq 'EXE') { 'Rede reinicia por segundos; reboot recomendado (a suite nao reinicia)' } else { 'Imediato' }
         if ($script:DryRun) { Record-Change "Oferecer: $($i.Descricao)" '-' "instalar $($i.Arquivo)" $eff; continue }
         $do = $false
         if ($null -ne $InstallerChoice) { $do = [bool]$InstallerChoice[$i.Arquivo] }
-        elseif ($Yes) { $do = if ($i.Tipo -eq 'MSU') { [bool]$Install_LocalMsu } else { [bool]$Install_VirtViewer } }
+        elseif ($Yes) { $do = if ($i.Tipo -eq 'EXE') { [bool]$Install_VirtIO } else { [bool]$Install_VirtViewer } }
         else {
             Write-Host ''
             Write-Host "  Encontrado na pasta: $($i.Arquivo)" -ForegroundColor Cyan
             Write-Host "  $($i.Descricao) | $($i.Motivo) | Efeito: $eff" -ForegroundColor Gray
-            if ($i.Tipo -eq 'MSU') { Write-Host '  Atualizacao do Windows: 5 a 60 min de CPU/disco altos. Nao derruba sessoes. Reboot depois, fora do expediente.' -ForegroundColor Yellow }
+            if ($i.Tipo -eq 'EXE') { Write-Host '  VirtIO: troca drivers de rede/disco. A placa de rede reinicia (segundos sem rede). So e oferecido sem usuarios conectados. Reboot depois, fora do expediente.' -ForegroundColor Yellow }
             $do = Confirm-Action "  Instalar $($i.Descricao) agora?"
         }
         if (-not $do) { Add-Audit 'Instaladores' $i.Arquivo 'INFO' 'Nao instalado (nao escolhido)'; continue }

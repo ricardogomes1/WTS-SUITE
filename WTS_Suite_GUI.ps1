@@ -849,16 +849,16 @@ function Build-PageOptimize {
     $script:OptTemp = New-Field 'Apagar TEMP com mais de (dias):' '7' 60
     $script:OptTemp.Panel.Margin = '0,10,0,8'
     [void]$s2.Panel.Children.Add($script:OptTemp.Panel)
-    # Instaladores deixados na pasta da suite (virt-viewer*.msi e *.msu)
+    # Instaladores deixados na pasta da suite (virt-viewer*.msi e virtio-win-guest-tools*.exe)
     $script:InstChecks = @{}
-    $inst = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'virt-viewer*.msi' -or $_.Extension -eq '.msu' } | Sort-Object Name)
+    $inst = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'virt-viewer*.msi' -or $_.Name -like 'virtio-win-guest-tools*.exe' } | Sort-Object Name)
     [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 '#E6EDF3' -Bold -Margin '0,10,0,2'))
     if ($inst.Count -eq 0) {
-        [void]$s2.Panel.Children.Add((New-TB "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou atualizacoes *.msu em $PSScriptRoot." 11 '#8B949E' -Margin '0,0,0,8'))
+        [void]$s2.Panel.Children.Add((New-TB "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." 11 '#8B949E' -Margin '0,0,0,8'))
     } else {
         foreach ($f in $inst) {
-            $txt = if ($f.Extension -eq '.msi') { "Instalar $($f.Name)  (imediato; nao derruba sessoes)" } else { "Instalar $($f.Name)  (atualizacao do Windows: 5 a 60 min de CPU/disco; PODE EXIGIR REBOOT, a suite nao reinicia)" }
-            $c = New-Check $txt $false 'A suite confere antes se ja esta instalado e se e compativel (x64, versao do Windows). Se nao for, so avisa no relatorio.'
+            $txt = if ($f.Extension -eq '.msi') { "Instalar $($f.Name)  (imediato; nao derruba sessoes)" } else { "Instalar $($f.Name)  (drivers VirtIO: a placa de rede reinicia e o RDP CAI por segundos; so instala SEM usuarios conectados; reboot recomendado depois)" }
+            $c = New-Check $txt $false 'A suite confere antes se ja esta instalado (e, no VirtIO, se e VM KVM e se nao ha sessoes). Se nao puder, so avisa no relatorio.'
             $script:InstChecks[$f.Name] = $c
             [void]$s2.Panel.Children.Add($c)
         }
@@ -1537,7 +1537,7 @@ $Actions = @{
                           $v = Get-OptVars
                           $n = @($v.Keys | Where-Object { $_ -like 'Cfg_*' -and $v[$_] }).Count
                           $instSel = @($v.InstallerChoice.Keys | Where-Object { $v.InstallerChoice[$_] })
-                          $instTxt = if ($instSel.Count -gt 0) { "`n- Tambem instala: $($instSel -join ', ')" + $(if ($instSel -match '\.msu$') { ' (a atualizacao pode exigir REBOOT; a suite nao reinicia)' } else { '' }) } else { '' }
+                          $instTxt = if ($instSel.Count -gt 0) { "`n- Tambem instala: $($instSel -join ', ')" + $(if ($instSel -match '(?i)^virtio') { ' (VirtIO: so instala se NAO houver usuarios conectados; a rede reinicia por segundos; reboot recomendado depois)' } else { '' }) } else { '' }
                           if (-not (Ask-YesNo "Aplicar $n grupo(s) de ajustes?`n`n- Nada derruba sessoes RDP nem reinicia o servidor.`n- Tudo vai para backup (Ferramentas > Rollback).`n- Alguns ajustes so valem apos reboot/logon (listados no log).$instTxt`n`nDica: rode Simular antes.")) { return $null }
                           @{ Vars = $v; Answers = @($true) } } }
     heap_sim        = @{ T = 'Simular heap/sessao'; Raw = $true; B = 'Run-Heap -Simulate $true'; Pre = { @{ Vars = (Get-HeapVars) } } }
