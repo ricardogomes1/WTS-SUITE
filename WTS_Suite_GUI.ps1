@@ -755,6 +755,7 @@ $OptFlags = @(
     @('Cfg_ScheduledTasks', 'Tarefas de telemetria e Compatibility Appraiser', 'imediato'),
     @('Cfg_MachinePolicies', 'Politicas: telemetria, busca sem web, sem sugestoes', 'imediato / logon'),
     @('Cfg_BrowserPolicies', 'Edge/Chrome sem Startup Boost e sem 2o plano', 'proxima abertura'),
+    @('Cfg_RdpTcpOnly', 'RDP so por TCP (SelectTransport=1): evita tela preta por UDP', 'novas conexoes; ninguem cai'),
     @('Cfg_CpuScheduling', 'Prioridade de CPU para programas (0x26)', 'imediato'),
     @('Cfg_FairShare', 'Garantir Fair Share do RDS', 'reboot'),
     @('Cfg_NtfsLastAccess', 'NTFS: desligar "ultimo acesso"', 'reboot'),
@@ -778,7 +779,7 @@ function Get-ProfileValues {
     $users = if ($script:Dash) { [int]$script:Dash.SessAct + [int]$script:Dash.SessDisc } else { 0 }
     $h = @{}
     foreach ($f in $OptFlags) { $h[$f[0]] = $false }
-    foreach ($k in 'Cfg_PowerPlan', 'Cfg_DisableHibernation', 'Cfg_Services', 'Cfg_ScheduledTasks', 'Cfg_MachinePolicies', 'Cfg_BrowserPolicies', 'Cfg_FairShare', 'Cfg_TempCleanup', 'Cfg_RepairV7') { $h[$k] = $true }
+    foreach ($k in 'Cfg_PowerPlan', 'Cfg_DisableHibernation', 'Cfg_Services', 'Cfg_ScheduledTasks', 'Cfg_MachinePolicies', 'Cfg_BrowserPolicies', 'Cfg_RdpTcpOnly', 'Cfg_FairShare', 'Cfg_TempCleanup', 'Cfg_RepairV7') { $h[$k] = $true }
     $h.TempDaysOld = 14; $h.PagefileSizeGB = 0
     if ($Name -in 'Padrao', 'Maximo') {
         foreach ($k in 'Cfg_UserServiceTemplates', 'Cfg_CpuScheduling', 'Cfg_NtfsLastAccess', 'Cfg_DefaultUserProfile') { $h[$k] = $true }

@@ -1,4 +1,4 @@
-﻿# WTS Suite 11.4: resumo
+﻿# WTS Suite 11.5: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -135,6 +135,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 | Desativa tarefas de telemetria/CEIP, o Compatibility Appraiser (pico de CPU), Maps e Feedback | Imediato |
 | Políticas: telemetria 0, busca sem web/Cortana, sem apps sugeridos, sem animação no 1º logon, Server Manager não abre | Imediato/logon |
 | Edge/Chrome sem Startup Boost e sem rodar em 2º plano | Próxima abertura |
+| RDP só por TCP (`SelectTransport` = 1, política "Selecionar protocolos de transporte RDP" = Usar somente TCP). Evita tela preta e congelamento causados por UDP em rede ou VPN instável. Vem ligado em todos os perfis, com backup e rollback | Novas conexões. Ninguém cai |
 | Win32PrioritySeparation = 0x26 (prioriza os programas das sessões) | Imediato |
 | Fair Share de CPU/disco/rede do RDS (só religa se estiver desligado) | Reboot |
 | NTFS: LastAccess off; MemoryUsage = 2 só com RAM ≥ 16 GB | Reboot |

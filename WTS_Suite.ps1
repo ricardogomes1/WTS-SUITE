@@ -49,7 +49,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.4'
+$script:SuiteVersion = '11.5'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -64,6 +64,7 @@ $Cfg_ScheduledTasks       = $true   # CEIP, Compatibility Appraiser, Maps, Feedb
 $Cfg_MachinePolicies      = $true   # Telemetria, Cortana/Web na busca, conteudo
                                     # sugerido, animacao 1o logon, Server Manager   [imediato/logon]
 $Cfg_BrowserPolicies      = $true   # Edge/Chrome sem Startup Boost e sem 2o plano  [proxima abertura]
+$Cfg_RdpTcpOnly           = $true   # RDP so por TCP (SelectTransport=1): evita tela preta/congelamento por UDP [novas conexoes]
 $Cfg_CpuScheduling        = $true   # Win32PrioritySeparation=0x26 (prioriza apps)  [imediato]
 $Cfg_FairShare            = $true   # Garante Fair Share CPU/Disco/Rede do RDS      [reboot]
 $Cfg_NtfsLastAccess       = $true   # Desliga atualizacao de "ultimo acesso"        [reboot]
@@ -1128,6 +1129,10 @@ function Aud-PendingReboot {
 function Aud-Config {
     $sec = 'Configuracao atual'
     try {
+        $tr = Get-RdpTransportState
+        Add-Audit $sec 'RDP transporte (SelectTransport)' $(if ($tr.TcpOnly) { 'OK' } else { 'INFO' }) ("{0}{1}" -f $tr.Texto, $(if ($tr.TcpOnly) { '' } elseif ($tr.UdpOuvindo) { '. UDP 3389 em uso: em rede/VPN instavel pode causar tela preta; o perfil de otimizacao forca so TCP' } else { '' }))
+    } catch { }
+    try {
         $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
         $pf = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue)
         $mode = if ($cs.AutomaticManagedPagefile) { 'automatico' } else { 'manual' }
@@ -1936,6 +1941,26 @@ function Show-DomainMenu {
 # ==============================================================================
 # >>>>>>>>>>>>>>>>>>>>>>>>>  RDP: CLIPBOARD E REDIRECIONAMENTOS  <<<<<<<<<<<<<<<<<<<
 # ==============================================================================
+function Get-RdpTransportState {
+    $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+    $p = Get-RegState $pol 'SelectTransport'
+    $txt = if (-not $p.Existed) { 'nao definido (padrao: UDP e TCP)' } else {
+        switch ([int]$p.Value) { 0 { '0 = UDP e TCP' } 1 { '1 = so TCP' } 2 { '2 = UDP ou TCP' } default { "$($p.Value) (valor desconhecido)" } }
+    }
+    $udpPort = $false
+    try { $udpPort = [bool](Get-NetUDPEndpoint -LocalPort 3389 -ErrorAction Stop) } catch { }
+    return [pscustomobject]@{ Existed = $p.Existed; Value = $p.Value; Texto = $txt; TcpOnly = ($p.Existed -and [int]$p.Value -eq 1); UdpOuvindo = $udpPort }
+}
+
+function Opt-RdpTcpOnly {
+    # Politica "Selecionar protocolos de transporte RDP" = Usar somente TCP.
+    # Vale para novas conexoes/reconexoes. Sessoes abertas continuam como estao; ninguem cai.
+    $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+    $before = Get-RegState $pol 'SelectTransport'
+    Set-RegValue $pol 'SelectTransport' 1 -Item 'RDP so por TCP (SelectTransport=1)' -Effect 'Novas conexoes (sessoes abertas nao caem)' | Out-Null
+    if ($before.Existed -and [int]$before.Value -ne 1) { Add-Recommendation "SelectTransport estava em $($before.Value). Se vier de GPO de dominio, a GPO volta o valor no proximo gpupdate: ajuste na GPO (Servicos de Area de Trabalho Remota > Conexoes > Selecionar protocolos de transporte RDP = Usar somente TCP)." }
+}
+
 function Diag-RdpRedirection {
     $sec = 'RDP - clipboard e redirecionamentos'
     $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
@@ -1952,6 +1977,8 @@ function Diag-RdpRedirection {
         if ($w.Existed -and $w.Value -eq 1) { $orig += 'RDP-Tcp' }
         Add-Audit $sec $names[$n] $(if ($isBlocked) { 'ALERTA' } else { 'OK' }) $(if ($isBlocked) { "BLOQUEADO ($($orig -join ' + '))" } else { 'Permitido' })
     }
+    $tr = Get-RdpTransportState
+    Add-Audit $sec 'Transporte RDP (SelectTransport)' $(if ($tr.TcpOnly) { 'OK' } else { 'INFO' }) ("{0}{1}" -f $tr.Texto, $(if ($tr.TcpOnly) { '' } else { '. Se houver tela preta ou congelamento, force so TCP ($Cfg_RdpTcpOnly)' }))
     foreach ($n in @('MaxIdleTime', 'MaxDisconnectionTime')) {
         $p = Get-RegState $pol $n
         Add-Audit $sec "Politica $n" 'INFO' $(if ($p.Existed) { "{0} min" -f ([int]$p.Value / 60000) } else { 'nao definida' })
@@ -2361,7 +2388,7 @@ function Get-OptimizationProfile {
     $users = (Get-SessionSummary).Total
     $h = [ordered]@{
         Cfg_PowerPlan = $true; Cfg_DisableHibernation = $true; Cfg_Services = $true; Cfg_UserServiceTemplates = $false
-        Cfg_ScheduledTasks = $true; Cfg_MachinePolicies = $true; Cfg_BrowserPolicies = $true; Cfg_CpuScheduling = $false
+        Cfg_ScheduledTasks = $true; Cfg_MachinePolicies = $true; Cfg_BrowserPolicies = $true; Cfg_RdpTcpOnly = $true; Cfg_CpuScheduling = $false
         Cfg_FairShare = $true; Cfg_NtfsLastAccess = $false; Cfg_NtfsMemoryUsage = $false; Cfg_Ntfs8dot3 = $false
         Cfg_DefaultUserProfile = $false; Cfg_DefaultUserNoBgApps = $false; Cfg_TempCleanup = $true; TempDaysOld = 14
         Cfg_RepairV7 = $true; Cfg_RepairV7Rss = $false; Cfg_RepairV7NetBIOS = $false; Cfg_PrintIsolationPolicy = $false; Cfg_PrintIsolateType3 = $false
@@ -2792,6 +2819,7 @@ function Get-RebootNotice {
     if ($Cfg_DefaultUserProfile) { [void]$l.Add('Perfil Default (efeitos visuais) ................ somente NOVOS perfis') }
     if ($Cfg_MachinePolicies) { [void]$l.Add('Politicas de busca/conteudo/logon ............... proximo LOGON') }
     if ($Cfg_BrowserPolicies) { [void]$l.Add('Politicas do Edge/Chrome ........................ proxima abertura do navegador') }
+    if ($Cfg_RdpTcpOnly) { [void]$l.Add('RDP so por TCP .................................. novas conexoes (ninguem cai)') }
     if ($Cfg_RepairV7) { [void]$l.Add('Limpeza de chaves de impressao do V7 ............ reinicio do Spooler (REBOOT)') }
     if ($Cfg_RepairV7Rss) { [void]$l.Add('Reativar RSS .................................... REBOOT recomendado (janela)') }
     if ($Cfg_PrintIsolationPolicy) { [void]$l.Add('Isolamento de drivers de impressao .............. reinicio do Spooler (REBOOT)') }
@@ -2899,6 +2927,7 @@ function Run-Optimization {
     Invoke-Module 'Tarefas agendadas'              $Cfg_ScheduledTasks { Opt-ScheduledTasks }
     Invoke-Module 'Politicas de maquina'           $Cfg_MachinePolicies { Opt-MachinePolicies }
     Invoke-Module 'Politicas de navegador'         $Cfg_BrowserPolicies { Opt-BrowserPolicies }
+    Invoke-Module 'RDP so por TCP'                 $Cfg_RdpTcpOnly { Opt-RdpTcpOnly }
     Invoke-Module 'Agendamento de CPU'             $Cfg_CpuScheduling { Opt-CpuScheduling }
     Invoke-Module 'Fair Share RDS'                 $Cfg_FairShare { Opt-FairShare }
     Invoke-Module 'NTFS'                           ($Cfg_NtfsLastAccess -or $Cfg_NtfsMemoryUsage -or $Cfg_Ntfs8dot3) { Opt-Ntfs }
