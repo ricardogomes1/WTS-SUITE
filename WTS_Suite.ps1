@@ -34,6 +34,8 @@
      .\WTS_Suite.ps1 -Acao Alertas                  -> coleta + alertas (usado pela tarefa)
    Configuracao (alertas, logo, atualizacao): C:\ProgramData\WTS_Suite\WTS_Suite.config.json
    Interface grafica: WTS_Suite_GUI.ps1 (ABRIR_WTS_SUITE.bat)
+   Gerenciador de sessoes (logoff em lote, reset, processos): WTS_Sessoes.ps1
+     (ABRIR_GERENCIADOR_SESSOES.bat ou opcao 21 do menu)
 
  Saidas: C:\Logs (log .log, relatorio .html, backups em C:\Logs\WTS_Backup)
 ==============================================================================
@@ -49,7 +51,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.7'
+$script:SuiteVersion = '11.8'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -3010,6 +3012,7 @@ function Show-MainMenu {
         Write-Host ' 18. Oracle e WinThor (TNS, porta, latencia, client 32/64 bits)'
         Write-Host ' 19. Antivirus: exclusoes sugeridas (Defender so com confirmacao)'
         Write-Host ' 20. Verificar atualizacao da suite'
+        Write-Host ' 21. Gerenciador de sessoes (janela: logoff em lote, reset, processos por sessao)'
         Write-Host '  Interface grafica: WTS_Suite_GUI.ps1' -ForegroundColor DarkGray
         Write-Host '  0. Sair'
         $o = Read-Host 'Opcao'
@@ -3052,6 +3055,7 @@ function Show-MainMenu {
             '18' { $script:RunTitle = 'Oracle e WinThor'; Show-Banner $script:RunTitle; $script:DryRun = $true; Invoke-Module 'Oracle e WinThor' $true { Diag-OracleWinThor }; Show-FinalSummary }
             '19' { $script:RunTitle = 'Antivirus'; Show-Banner $script:RunTitle; Invoke-Module 'Antivirus' $true { Show-AvConsole }; Show-FinalSummary }
             '20' { $script:RunTitle = 'Atualizacao'; Show-Banner $script:RunTitle; Show-UpdateConsole; Show-FinalSummary }
+            '21' { Start-SessionManager }
             '15' { $script:RunTitle = 'Perfis de usuario'; Show-Banner $script:RunTitle; Show-ProfileCleanupConsole; if ($script:Audit.Count -gt 0) { Show-FinalSummary } }
             '0' { return }
             default { Write-Host 'Opcao invalida.' -ForegroundColor Yellow }
@@ -3059,6 +3063,14 @@ function Show-MainMenu {
         Write-Host ''
         Read-Host 'ENTER para voltar ao menu' | Out-Null
     }
+}
+
+function Start-SessionManager {
+    # Abre o Gerenciador de sessoes (WinForms) em processo proprio: o menu continua livre
+    $p = Join-Path (Split-Path $SuitePath -Parent) 'WTS_Sessoes.ps1'
+    if (-not (Test-Path -LiteralPath $p)) { Write-Host "  WTS_Sessoes.ps1 nao encontrado em $(Split-Path $SuitePath -Parent). Copie-o para a mesma pasta da suite." -ForegroundColor Yellow; return }
+    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$p`"")
+    Write-Host '  Gerenciador de sessoes aberto em outra janela. Logoff e reset pedem confirmacao digitada; a sua sessao fica protegida.' -ForegroundColor Green
 }
 
 function Select-ProfileConsole {
@@ -3717,7 +3729,7 @@ function Run-ClientReport {
 # ==============================================================================
 # >>>>>>>>>>>>>>>>>>>>>>>>>>>>  ATUALIZACAO DA SUITE  <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 # ==============================================================================
-$script:SuiteFiles = @('WTS_Suite.ps1', 'WTS_Suite_GUI.ps1', 'ABRIR_WTS_SUITE.bat', 'ABRIR_WTS_SUITE_CONSOLE.bat', 'LEIA-ME.md')
+$script:SuiteFiles = @('WTS_Suite.ps1', 'WTS_Suite_GUI.ps1', 'WTS_Sessoes.ps1', 'ABRIR_WTS_SUITE.bat', 'ABRIR_WTS_SUITE_CONSOLE.bat', 'ABRIR_GERENCIADOR_SESSOES.bat', 'LEIA-ME.md')
 
 function Get-SuiteVersionFromFile {
     param([string]$Path)

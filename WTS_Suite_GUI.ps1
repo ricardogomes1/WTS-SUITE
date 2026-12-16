@@ -692,6 +692,15 @@ function Build-PageSessions {
     $script:SessAuto.Margin = '0,6,16,8'
     [void]$row.Children.Add($script:SessAuto)
     [void]$row.Children.Add((New-PlainButton 'Atualizar agora' { Refresh-Sessions }))
+    $bMgr = New-PlainButton 'Gerenciador de sessoes...' {
+        $p = Join-Path $PSScriptRoot 'WTS_Sessoes.ps1'
+        if (-not (Test-Path -LiteralPath $p)) { Show-Msg "WTS_Sessoes.ps1 nao encontrado em $PSScriptRoot." 'Warning'; return }
+        Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$p`"")
+        Write-GuiAction 'Gerenciador de sessoes aberto'
+    }
+    $bMgr.Margin = '12,0,0,8'
+    $bMgr.ToolTip = 'Janela separada: varias sessoes de uma vez, logoff de desconectadas ha mais de N min, reset, processos por sessao. Sua sessao e as de sistema ficam protegidas.'
+    [void]$row.Children.Add($bMgr)
     [void]$s.Panel.Children.Add($row)
     $script:SessGrid = New-Grid 420
     [void]$s.Panel.Children.Add($script:SessGrid)

@@ -1,4 +1,4 @@
-﻿# WTS Suite 11.7: resumo
+﻿# WTS Suite 11.8: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -6,7 +6,7 @@ Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QC
 
 ## Como usar
 
-1. Copie para a mesma pasta: `WTS_Suite_GUI.ps1`, `WTS_Suite.ps1`, `ABRIR_WTS_SUITE.bat` e `ABRIR_WTS_SUITE_CONSOLE.bat`. O DiskSpd é opcional e fica em `DiskSpd\amd64\diskspd.exe`.
+1. Copie para a mesma pasta: `WTS_Suite_GUI.ps1`, `WTS_Suite.ps1`, `WTS_Sessoes.ps1`, `ABRIR_WTS_SUITE.bat`, `ABRIR_WTS_SUITE_CONSOLE.bat` e `ABRIR_GERENCIADOR_SESSOES.bat`. O DiskSpd é opcional e fica em `DiskSpd\amd64\diskspd.exe`.
    Instaladores opcionais também ficam nessa pasta (veja "Instaladores na pasta"). Eles não estão no repositório.
 2. Dê dois cliques em `ABRIR_WTS_SUITE.bat`. Abre a **interface gráfica** e pede elevação sozinha. Nada precisa ser instalado: é WPF do próprio PowerShell 5.1.
 3. **Na primeira vez em cada servidor, rode Otimização > Simular** e leia o relatório (botão "Abrir relatório" no rodapé) antes de aplicar.
@@ -21,7 +21,7 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Página | O que tem |
 |---|---|
 | Painel | Cartões de CPU, memória, commit, disco (livre e latência), sessões ativas/desconectadas, reboot pendente, uptime e plataforma (RDS/TSplus, WinThor). Atualiza a cada 15 s |
-| Sessões e processos | Consumo por usuário (CPU, RAM, memória privada, handles, rdpclip), top 60 processos com alerta de vazamento, rdpclip por usuário. Atualiza a cada 5 s. Enviar mensagem, desconectar, logoff e encerrar processo |
+| Sessões e processos | Consumo por usuário (CPU, RAM, memória privada, handles, rdpclip), top 60 processos com alerta de vazamento, rdpclip por usuário. Atualiza a cada 5 s. Enviar mensagem, desconectar, logoff e encerrar processo. Botão **Gerenciador de sessões...** abre a janela de ações em lote (veja abaixo) |
 | Otimização | Perfis Leve, Padrão e Máximo, com valores calculados pela RAM e pelo número de usuários. Cada ajuste pode ser desmarcado. Simular e Aplicar |
 | Heap / TSplus | Valores recomendados calculados, Simular e Aplicar |
 | Reparos do Windows | Saúde rápida, DISM, SFC, CHKDSK leitura, WinSxS, WMI, Windows Update, fila de impressão, StorSvc, Spooler, CHKDSK no boot |
@@ -38,7 +38,8 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Ação | Confirmação |
 |---|---|
 | Enviar mensagem, desconectar sessão (não fecha programas) | Sim/Não |
-| Logoff de usuário | Digitar LOGOFF |
+| Logoff de usuário (um ou vários, ou desconectadas há mais de N min) | Digitar LOGOFF |
+| Reset de sessão (rwinsta), no Gerenciador de sessões | Digitar RESET |
 | Encerrar processo | Digitar ENCERRAR. Processos do sistema e da sessão (csrss, winlogon, explorer, dwm etc.) ficam bloqueados |
 | Excluir perfis | Digitar EXCLUIR |
 | Reiniciar o Spooler | Digitar REINICIAR |
@@ -46,6 +47,25 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
 | Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
 | Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Gerenciador de sessões (11.8)
+
+Janela própria (`WTS_Sessoes.ps1`), baseada no GerenciadorTS do Ricardo e adaptada ao padrão da suíte. Abre por `ABRIR_GERENCIADOR_SESSOES.bat`, pelo botão na página Sessões e processos ou pela opção 21 do console. Roda em processo separado, então a suíte continua livre.
+
+- **Lista pela API do Windows** (wtsapi32): usuário, domínio, ID, estado, horário de logon, tempo ocioso ou há quanto tempo está desconectada, máquina cliente, número de processos e RAM por sessão. Não depende do idioma do Windows. Só o tempo ocioso das sessões ativas cai para o `quser` quando o Windows não informa, e esse campo não muda com o idioma.
+- **Ações**: ver processos (duplo clique), mensagem para os selecionados ou para todos, desconectar, logoff de várias sessões, **logoff das desconectadas há mais de N minutos** (padrão 60; 0 = todas) e reset.
+- Pesquisa por usuário, máquina cliente ou domínio. Atualização automática a cada 5 s, e a seleção é mantida.
+- Log de todas as ações em `C:\Logs\WTS_Sessoes_acoes.log`, com quem executou.
+
+**Proteções**
+
+- A **sua sessão**, a sessão 0 (serviços), o Listener RDP-Tcp e sessões sem usuário nunca sofrem logoff, reset ou desconexão. Ficam ocultas por padrão e aparecem com o motivo na coluna "Protegida". A sua aparece em azul com "(você)".
+- Logoff e reset pedem que você **digite LOGOFF / RESET**. O aviso diz quantas sessões estão ATIVAS, ou seja, com o usuário trabalhando.
+- Logo antes de agir, cada sessão é conferida de novo. Se o ID passou para outro usuário (o Windows reaproveita IDs), ou se o desconectado reconectou nesse meio tempo, ela é pulada.
+- Encerrar processo pede ENCERRAR e bloqueia processos do sistema e da sessão (csrss, winlogon, explorer, dwm, sihost etc.).
+- Durante uma ação em lote, os botões e a atualização automática ficam pausados, para nenhum clique cair na linha errada.
+
+O que mudou em relação ao original: o arquivo estava em codificação antiga e os acentos quebravam (agora é UTF-8 com BOM, sem acentos no código, como o resto da suíte). A busca dava erro em sessões sem usuário. O horário de logon vinha do `quser`, que muda com o idioma. Reabrir a janela na mesma sessão do PowerShell dava erro de tipo duplicado no Add-Type. O reset não conferia se o `rwinsta` tinha funcionado. E nada impedia o logoff da própria sessão do administrador ou de sessões de sistema.
 
 ## Upgrades da versão 11.1
 
@@ -152,6 +172,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 | 18 | Oracle e WinThor | Não |
 | 19 | Antivírus: exclusões sugeridas | Só no Defender, com confirmação |
 | 20 | Verificar atualização da suíte | Só com confirmação |
+| 21 | Gerenciador de sessões (abre a janela em outro processo) | Só com confirmação digitada |
 
 ## O que a otimização altera (perfil Padrão)
 
@@ -203,4 +224,4 @@ Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIO
 
 ## Validação
 
-Não havia PowerShell disponível para executar os scripts aqui. A sintaxe foi revisada, o balanceamento de blocos foi conferido por ferramenta e o XAML da janela foi validado. **Antes de usar em produção, abra a interface em um servidor, rode Diagnóstico completo e Otimização > Simular**, e me mande o log ou um print se algo der erro.
+Não há Windows aqui para abrir as janelas. Desde a 11.8, os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. **Antes de usar em produção, abra a interface em um servidor, rode Diagnóstico completo e Otimização > Simular**, e me mande o log ou um print se algo der erro.
