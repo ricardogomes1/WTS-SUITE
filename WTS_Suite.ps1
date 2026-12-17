@@ -51,7 +51,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.9.1'
+$script:SuiteVersion = '11.9.2'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)

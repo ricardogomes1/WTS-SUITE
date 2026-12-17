@@ -56,6 +56,7 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 - **Layout:** menu agrupado (Visão geral, Otimização, Manutenção, Segurança, Sistema) com ícones, cabeçalho com descrição da página e status, cartões de indicador com faixa de cor, console de atividades e barra de status com servidor e operador.
 - **Controles escuros de verdade:** caixas de seleção, listas suspensas, barras de rolagem, tabelas e dicas no mesmo tema (antes algumas ficavam brancas).
 - **Leve no RDP:** sem sombras, transparências ou animações.
+- **11.9.2:** tema mais claro (azul-ardósia no lugar do azul-marinho quase preto), a pedido do Ricardo. Mesma paleta na GUI e no Gerenciador de sessões.
 - **11.9.1:** corrige o Painel e as Configurações vazios na 11.9 (a variável de cores `$C` colidia com variáveis `$c` das funções, porque o PowerShell não diferencia maiúsculas; agora é `$Pal`). No Gerenciador de sessões, a mesma colisão com `$t` deixava as cores das linhas erradas depois de um logoff em lote.
 - **Revisão:** a página Sessões da GUI agora bloqueia logoff/desconexão da sua própria sessão e confere se o ID ainda é do mesmo usuário antes de agir. Lista de processos protegidos igual à do Gerenciador. Status do agendamento saiu da thread da janela (não trava a tela a cada 15 s). "n/d" quando latência ou memória virtual não estão disponíveis. No motor: `Get-History` virou `Get-SuiteHistory` (não sobrepõe o comando do PowerShell) e o corte do histórico não duplica mais o cabeçalho do CSV.
 

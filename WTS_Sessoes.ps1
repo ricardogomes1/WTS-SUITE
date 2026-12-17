@@ -276,12 +276,12 @@ function HexColor { param([string]$h) return [System.Drawing.ColorTranslator]::F
 function Pad { param([int]$l, [int]$t, [int]$r, [int]$b) return (New-Object System.Windows.Forms.Padding($l, $t, $r, $b)) }
 $BrandName = 'Mais Dados'
 $Pal = @{
-    Bg = HexColor '#0B1220'; Panel = HexColor '#111A2E'; Panel2 = HexColor '#152039'; Header = HexColor '#08101E'
-    Border = HexColor '#24324F'; BorderSoft = HexColor '#1B2741'; Text = HexColor '#D5DEEC'; Strong = HexColor '#F3F6FB'; Dim = HexColor '#8D9BB5'; Faint = HexColor '#5E6D89'
-    Accent = HexColor '#2F8CFF'; AccentHover = HexColor '#4C9DFF'; Accent2 = HexColor '#16B8A6'; AccentSoft = HexColor '#132A4F'
+    Bg = HexColor '#1A2438'; Panel = HexColor '#222D44'; Panel2 = HexColor '#28344D'; Header = HexColor '#141D2F'
+    Border = HexColor '#3B4966'; BorderSoft = HexColor '#303C57'; Text = HexColor '#E2E8F1'; Strong = HexColor '#FFFFFF'; Dim = HexColor '#A6B3C9'; Faint = HexColor '#7D8BA4'
+    Accent = HexColor '#2F8CFF'; AccentHover = HexColor '#4C9DFF'; Accent2 = HexColor '#16B8A6'; AccentSoft = HexColor '#1F3B66'
     Green = HexColor '#34C77B'; Red = HexColor '#C93A40'; RedHover = HexColor '#DB4A50'; Yellow = HexColor '#A87A12'; YellowHover = HexColor '#BE8C1A'
-    Btn = HexColor '#1A2643'; BtnHover = HexColor '#223052'
-    RowActive = HexColor '#0F2219'; RowDisc = HexColor '#121A2A'; RowMine = HexColor '#132A4F'; RowSys = HexColor '#0E1526'
+    Btn = HexColor '#2D3A56'; BtnHover = HexColor '#354462'
+    RowActive = HexColor '#1D3330'; RowDisc = HexColor '#202A3E'; RowMine = HexColor '#1F3B66'; RowSys = HexColor '#1C2538'
 }
 $FontUi = New-Object System.Drawing.Font('Segoe UI', 9.5)
 $FontBold = New-Object System.Drawing.Font('Segoe UI Semibold', 9.5)

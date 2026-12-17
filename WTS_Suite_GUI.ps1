@@ -53,31 +53,31 @@ $sync = [hashtable]::Synchronized(@{
 # Tema (paleta unica: troque aqui para ajustar as cores da marca)
 # ------------------------------------------------------------------------------
 $Theme = [ordered]@{
-    Bg          = '#0B1220'   # fundo da area de conteudo
-    Sidebar     = '#08101E'   # menu lateral
-    Surface     = '#111A2E'   # cartoes e secoes
-    Surface2    = '#152039'   # cabecalho de tabela, hover
-    Raised      = '#1A2643'   # botoes secundarios
-    RaisedHover = '#223052'
-    Border      = '#24324F'
-    BorderSoft  = '#1B2741'
-    Text        = '#D5DEEC'
-    TextStrong  = '#F3F6FB'
-    TextDim     = '#8D9BB5'
-    TextFaint   = '#5E6D89'
+    Bg          = '#1A2438'   # fundo da area de conteudo
+    Sidebar     = '#141D2F'   # menu lateral
+    Surface     = '#222D44'   # cartoes e secoes
+    Surface2    = '#28344D'   # cabecalho de tabela, hover
+    Raised      = '#2D3A56'   # botoes secundarios
+    RaisedHover = '#354462'
+    Border      = '#3B4966'
+    BorderSoft  = '#303C57'
+    Text        = '#E2E8F1'
+    TextStrong  = '#FFFFFF'
+    TextDim     = '#A6B3C9'
+    TextFaint   = '#7D8BA4'
     Accent      = '#2F8CFF'   # azul da marca
     AccentHover = '#4C9DFF'
     AccentDeep  = '#1D63D6'
-    AccentSoft  = '#132A4F'
+    AccentSoft  = '#1F3B66'
     Accent2     = '#16B8A6'   # verde-agua (segunda cor da marca)
     Ok          = '#34C77B'
     Warn        = '#F0B429'
     Crit        = '#F2555A'
     Info        = '#38BDF8'
-    DangerBg    = '#2A1420'
+    DangerBg    = '#3A1E2A'
     DangerLine  = '#E5484D'
     DangerText  = '#FFB4B0'
-    LogBg       = '#070C17'
+    LogBg       = '#131B2B'
 }
 $Pal = $Theme
 $BrandName = 'Mais Dados'
@@ -176,8 +176,8 @@ $xaml = @'
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#3A1824"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#4A1C2A"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#47222F"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#562937"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -433,7 +433,7 @@ $xaml = @'
       <Setter Property="Background" Value="@@Bg@@"/>
       <Setter Property="Foreground" Value="@@Text@@"/>
       <Setter Property="RowBackground" Value="@@Surface@@"/>
-      <Setter Property="AlternatingRowBackground" Value="#0F182B"/>
+      <Setter Property="AlternatingRowBackground" Value="#1E283E"/>
       <Setter Property="BorderBrush" Value="@@Border@@"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
