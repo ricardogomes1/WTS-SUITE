@@ -1,7 +1,7 @@
 ﻿#requires -version 5.1
 <#
 ==============================================================================
- WTS SUITE V11 - OTIMIZACAO, DIAGNOSTICO E REPARO PARA SERVIDORES WTS/RDS
+ WTS SUITE V12 - OTIMIZACAO, DIAGNOSTICO E REPARO PARA SERVIDORES WTS/RDS
  Windows Server 2016 / 2019 / 2022 - ambientes KVM / OCI / QCOW2
  Funciona com RDS nativo e com TSplus.
 ==============================================================================
@@ -24,6 +24,8 @@
    Linha de comando:
      .\WTS_Suite.ps1                                 -> menu
      .\WTS_Suite.ps1 -Acao Diagnostico               -> so leitura + HTML
+     .\WTS_Suite.ps1 -Acao Analisar                  -> analise inteligente: problemas + sugestoes (nao altera)
+     .\WTS_Suite.ps1 -Acao Analisar -Yes             -> analisa e aplica so as sugestoes recomendadas (seguras)
      .\WTS_Suite.ps1 -Acao Simular                   -> mostra o que mudaria
      .\WTS_Suite.ps1 -Acao Otimizar [-Yes]           -> aplica com backup
      .\WTS_Suite.ps1 -Acao HeapSimular | Heap        -> desktop heap / TSplus
@@ -42,7 +44,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Menu','Diagnostico','Simular','Otimizar','HeapSimular','Heap','Rollback','Agendado','Suporte','Alertas','RelatorioCliente','Biblioteca')]
+    [ValidateSet('Menu','Analisar','Diagnostico','Simular','Otimizar','HeapSimular','Heap','Rollback','Agendado','Suporte','Alertas','RelatorioCliente','Biblioteca')]
     [string]$Acao = 'Menu',
     [string]$BackupFile = '',
     [ValidateSet('','Leve','Padrao','Maximo')]
@@ -51,7 +53,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.9.2'
+$script:SuiteVersion = '12.0'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -180,6 +182,7 @@ $script:RdsRoleCache   = $null
 $script:NoAutoOpen     = $false
 $script:LastHtml       = ''
 $script:LastSupportZip = ''
+$script:QuietLog       = $false
 
 # ==============================================================================
 # FUNCOES BASICAS: LOG, RESULTADO, AUDITORIA
@@ -188,13 +191,15 @@ function Write-Log {
     param([string]$Message, [string]$Color = 'Gray')
     $entry = '{0} - {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
     try { Add-Content -LiteralPath $logFile -Value $entry -Encoding UTF8 -ErrorAction Stop } catch { }
-    Write-Host $Message -ForegroundColor $Color
+    if (-not $script:QuietLog) { Write-Host $Message -ForegroundColor $Color }
 }
 
 function Write-Section {
     param([string]$Title)
-    Write-Host ''
-    Write-Host ('=== ' + $Title + ' ===') -ForegroundColor Cyan
+    if (-not $script:QuietLog) {
+        Write-Host ''
+        Write-Host ('=== ' + $Title + ' ===') -ForegroundColor Cyan
+    }
     try { Add-Content -LiteralPath $logFile -Value ("`r`n=== $Title ===") -Encoding UTF8 } catch { }
 }
 
@@ -524,7 +529,7 @@ function Show-Banner {
     param([string]$Title)
     Clear-Host
     Write-Host '==============================================================================' -ForegroundColor Cyan
-    Write-Host "  WTS SUITE V11 - $Title" -ForegroundColor Cyan
+    Write-Host "  WTS SUITE V12 - $Title" -ForegroundColor Cyan
     Write-Host '==============================================================================' -ForegroundColor Cyan
     $os = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
     $script:Sessions = Get-SessionSummary
@@ -2843,6 +2848,7 @@ th{background:#161b22} .OK{color:#3fb950;font-weight:bold} .ALERTA,.AVISO,.SIMUL
     [void]$sb.Append('</div>')
 
     if ($script:HealthScore) { [void]$sb.Append((Get-ScoreHtml $script:HealthScore)) }
+    if ($script:SmartResult) { [void]$sb.Append((Get-SmartHtml $script:SmartResult)) }
     [void]$sb.Append((Get-ComparisonHtml))
     if ($script:RunTitle -match 'Diagnostico|agendada|cliente') { try { [void]$sb.Append((Get-HistoryHtml 30)) } catch { } }
     if ($script:Recommend.Count -gt 0) {
@@ -3013,6 +3019,7 @@ function Show-MainMenu {
         Write-Host ' 19. Antivirus: exclusoes sugeridas (Defender so com confirmacao)'
         Write-Host ' 20. Verificar atualizacao da suite'
         Write-Host ' 21. Gerenciador de sessoes (janela: logoff em lote, reset, processos por sessao)'
+        Write-Host ' 22. ANALISE INTELIGENTE: encontra problemas, sugere e aplica o que voce aceitar' -ForegroundColor Green
         Write-Host '  Interface grafica: WTS_Suite_GUI.ps1' -ForegroundColor DarkGray
         Write-Host '  0. Sair'
         $o = Read-Host 'Opcao'
@@ -3056,6 +3063,7 @@ function Show-MainMenu {
             '19' { $script:RunTitle = 'Antivirus'; Show-Banner $script:RunTitle; Invoke-Module 'Antivirus' $true { Show-AvConsole }; Show-FinalSummary }
             '20' { $script:RunTitle = 'Atualizacao'; Show-Banner $script:RunTitle; Show-UpdateConsole; Show-FinalSummary }
             '21' { Start-SessionManager }
+            '22' { Show-SmartConsole }
             '15' { $script:RunTitle = 'Perfis de usuario'; Show-Banner $script:RunTitle; Show-ProfileCleanupConsole; if ($script:Audit.Count -gt 0) { Show-FinalSummary } }
             '0' { return }
             default { Write-Host 'Opcao invalida.' -ForegroundColor Yellow }
@@ -3098,6 +3106,8 @@ function Reset-RunState {
     $script:SnapAfter     = $null
     $script:LastHtml      = ''
     $script:HealthScore   = $null
+    $script:SmartResult   = $null
+    $script:QuietLog      = $false
 }
 
 # ==============================================================================
@@ -4543,6 +4553,652 @@ function Remove-StorSvcWatch {
 }
 
 # ==============================================================================
+# >>>>>>>>>>>>>>>>>>>>>>>>>>  ANALISE INTELIGENTE (12.0)  <<<<<<<<<<<<<<<<<<<<<<<<<<
+# ==============================================================================
+# Analisa o servidor com o que a suite ja sabe fazer: roda as auditorias e SIMULA
+# cada modulo de otimizacao. Cada problema vira uma sugestao com:
+#   o que esta errado, por que importa, o que sera feito, risco, quando vale e
+#   se afeta quem esta conectado.
+# Nada e alterado na analise. So o que o operador ACEITAR e aplicado, com backup
+# (Rollback) e as mesmas travas da suite: nunca reinicia servidor, rede,
+# TermService ou Spooler, e acoes de alto impacto continuam pedindo confirmacao.
+# As regras levam em conta RAM, usuarios conectados, RDS ou TSplus e WinThor.
+$script:SmartResult   = $null
+$script:SmartDir      = Join-Path $logPath 'WTS_Analise'
+$script:SmartLastFile = Join-Path $script:SmartDir 'UltimaAnalise.json'
+$script:SmartSevRank  = @{ Critico = 0; Alto = 1; Medio = 2; Baixo = 3 }
+$script:SmartSevPts   = @{ Critico = 15; Alto = 8; Medio = 4; Baixo = 1 }
+
+function New-SmartFinding {
+    param(
+        [string]$Id, [string]$Titulo, [string]$Categoria,
+        [ValidateSet('Critico', 'Alto', 'Medio', 'Baixo')][string]$Severidade,
+        [string]$Problema, [string]$PorQue = '', [string]$Correcao = '',
+        [ValidateSet('Seguro', 'Moderado', 'Janela de manutencao')][string]$Risco = 'Seguro',
+        [string]$Usuarios = 'Nao afeta quem esta conectado', [string]$Quando = 'Imediato',
+        [bool]$Automatica = $true, [bool]$Recomendada = $true, [string[]]$Detalhes = @(),
+        [string]$Pagina = '', [string]$Digitar = '', [bool]$BloqueiaComSessoes = $false
+    )
+    return [pscustomobject]@{
+        Id = $Id; Severidade = $Severidade; Titulo = $Titulo; Categoria = $Categoria
+        Problema = $Problema; PorQue = $PorQue; Correcao = $Correcao
+        Risco = $Risco; Usuarios = $Usuarios; Quando = $Quando
+        Automatica = $Automatica; Recomendada = ($Automatica -and $Recomendada)
+        Detalhes = @($Detalhes); Pagina = $Pagina; Digitar = $Digitar; BloqueiaComSessoes = $BloqueiaComSessoes
+        Ordem = $script:SmartSevRank[$Severidade]
+    }
+}
+
+function Get-SmartContext {
+    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+    $script:Sessions = Get-SessionSummary
+    $m = Get-QuickMetrics
+    $br = @(Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -gt 0 })
+    return [pscustomobject]@{
+        RamGB = Get-RamGB; Sessoes = $script:Sessions.Total; Ativas = $script:Sessions.Active; Desconectadas = $script:Sessions.Disconnected
+        Rds = [bool](Get-RdsRoleInstalled); TSplus = [bool](Get-TSplusInfo).Installed
+        WinThor = @(Get-Process PCSIS* -ErrorAction SilentlyContinue).Count
+        Dominio = [bool]($cs -and $cs.PartOfDomain); PagefileAuto = [bool]($cs -and $cs.AutomaticManagedPagefile)
+        Navegadores = $br.Count; NavegadoresMB = [int](($br | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+        Metricas = $m
+    }
+}
+
+function Get-SmartOptCatalog {
+    # Modulos de otimizacao que a analise simula. Vars = flags usadas so durante o passo.
+    $ram = Get-RamGB
+    return @(
+        @{ Id = 'opt.v7'; Titulo = 'Corrigir residuos do otimizador antigo (V7)'; Categoria = 'Rede e estabilidade'; Fn = { Opt-RepairV7 }; Vars = @{ Cfg_RepairV7Rss = $false; Cfg_RepairV7NetBIOS = $false }; Quando = 'Novas conexoes / reinicio do Spooler'
+           PorQue = 'O V7 deixava autotuning TCP restrito (RDP e copias lentas), busca do Iniciar quebrada, tarefas do Defender desligadas e chaves de impressao nao documentadas que travam o Spooler.'
+           Correcao = 'Devolve cada item ao padrao recomendado, com backup.' }
+        @{ Id = 'opt.rdptcp'; Titulo = 'RDP somente por TCP'; Categoria = 'Sessoes RDP'; Fn = { Opt-RdpTcpOnly }; Vars = @{}; Quando = 'Novas conexoes (sessoes abertas nao caem)'
+           PorQue = 'Com UDP ligado, redes e VPNs instaveis causam tela preta e congelamento da sessao. So TCP e mais estavel para ERP.'
+           Correcao = 'Politica SelectTransport = 1 (Usar somente TCP).' }
+        @{ Id = 'opt.fairshare'; Titulo = 'Fair Share de CPU, disco e rede'; Categoria = 'Desempenho'; Fn = { Opt-FairShare }; Vars = @{}; Quando = 'Reboot'
+           PorQue = 'Desligado, um unico usuario pesado (relatorio, planilha grande) consegue deixar todos os outros lentos.'
+           Correcao = 'Liga o Fair Share do RDS (divide CPU, disco e rede entre as sessoes).' }
+        @{ Id = 'opt.power'; Titulo = 'Plano de energia Alto desempenho'; Categoria = 'Desempenho'; Fn = { Opt-PowerPlan }; Vars = @{}; Quando = 'Imediato'
+           PorQue = 'No plano Equilibrado a CPU da VM demora a acelerar: logons e telas do ERP ficam mais lentos com varios usuarios.'
+           Correcao = 'Ativa o plano Alto desempenho.' }
+        @{ Id = 'opt.services'; Titulo = 'Desligar servicos inuteis em servidor RDS'; Categoria = 'Desempenho'; Fn = { Opt-Services }; Vars = @{}; Quando = 'Imediato'
+           PorQue = 'Telemetria, SysMain (Superfetch), Xbox e Mapas consomem CPU, disco e RAM sem servir a nenhum usuario do RDS.'
+           Correcao = 'Desativa e para esses servicos. Busca, Spooler, Windows Update e Defender sao preservados.' }
+        @{ Id = 'opt.usersvc'; Titulo = 'Servicos por usuario (OneSync, Contatos, Mensagens)'; Categoria = 'Desempenho'; Fn = { Opt-UserServiceTemplates }; Vars = @{}; Quando = 'Proximo logon de cada usuario'
+           PorQue = 'Cada sessao RDP cria uma copia desses servicos. Com muitos usuarios, sao dezenas de processos inuteis.'
+           Correcao = 'Desativa so o modelo: vale para os proximos logons, sessoes atuais nao sao tocadas.' }
+        @{ Id = 'opt.browser'; Titulo = 'Edge e Chrome sem execucao em segundo plano'; Categoria = 'Memoria'; Fn = { Opt-BrowserPolicies }; Vars = @{}; Quando = 'Proxima abertura do navegador'
+           PorQue = 'Por padrao o Edge abre no logon (Startup Boost) e os dois continuam rodando depois de fechados, em cada sessao.'
+           Correcao = 'Politicas de maquina: sem Startup Boost e sem modo em segundo plano.' }
+        @{ Id = 'opt.cpu'; Titulo = 'Prioridade de CPU para os programas dos usuarios'; Categoria = 'Desempenho'; Fn = { Opt-CpuScheduling }; Vars = @{}; Quando = 'Imediato'
+           PorQue = 'O padrao de servidor favorece servicos em segundo plano. Para RDS, a resposta das janelas dos usuarios importa mais.'
+           Correcao = 'Win32PrioritySeparation = 0x26 (intervalos curtos, reforco ao primeiro plano).' }
+        @{ Id = 'opt.temp'; Titulo = 'Limpar arquivos temporarios antigos'; Categoria = 'Disco'; Fn = { Opt-TempCleanup }; Vars = @{ TempDaysOld = 7 }; Quando = 'Imediato'
+           PorQue = 'TEMP do Windows, relatorios de erro e TEMP de perfis deslogados acumulam gigas com o tempo.'
+           Correcao = 'Apaga arquivos com mais de 7 dias. Perfis de quem esta conectado e C:\Temp nao sao tocados.' }
+        @{ Id = 'opt.hiber'; Titulo = 'Desligar a hibernacao'; Categoria = 'Disco'; Fn = { Opt-Hibernation }; Vars = @{}; Quando = 'Imediato'
+           PorQue = 'Servidor nao hiberna. O hiberfil.sys ocupa no disco algo proximo do tamanho da RAM.'
+           Correcao = 'powercfg /hibernate off (libera o hiberfil.sys).' }
+        @{ Id = 'opt.tasks'; Titulo = 'Tarefas agendadas de telemetria'; Categoria = 'Desempenho'; Fn = { Opt-ScheduledTasks }; Vars = @{}; Quando = 'Imediato'
+           PorQue = 'Compatibility Appraiser, CEIP e coleta de diagnostico rodam pesado em horario aleatorio e nao servem a servidor RDS.'
+           Correcao = 'Desabilita essas tarefas. Defender, Windows Update e desfragmentacao (TRIM) sao mantidos.' }
+        @{ Id = 'opt.policies'; Titulo = 'Politicas de maquina (telemetria, Cortana, sugestoes)'; Categoria = 'Desempenho'; Fn = { Opt-MachinePolicies }; Vars = @{}; Quando = 'Imediato / proximo logon'
+           PorQue = 'Busca na web, sugestoes de apps, animacao do primeiro logon e Server Manager abrindo deixam o logon mais lento e gastam recursos.'
+           Correcao = 'Grava politicas de maquina equivalentes as de GPO.' }
+        @{ Id = 'opt.heap'; Titulo = 'Desktop heap para muitas janelas (ERP)'; Categoria = 'Estabilidade'; Fn = { Opt-HeapAndSession }; Vars = @{ Heap_InteractiveKB = 0; Heap_NonInteractiveKB = 0; Heap_SessionViewSizeMB = 0; TSplus_CleanOldIniLines = $false }; Quando = 'Reboot'
+           PorQue = 'Com heap pequeno, usuarios com muitas telas abertas veem janelas que nao abrem, menus em branco e "memoria insuficiente" com RAM sobrando.'
+           Correcao = 'Ajusta SharedSection e SessionViewSize pelos valores calculados para a RAM deste servidor.' }
+        @{ Id = 'opt.ntfs'; Titulo = 'Ajustes de NTFS'; Categoria = 'Disco'; Fn = { Opt-Ntfs }; Vars = @{ Cfg_NtfsLastAccess = $true; Cfg_NtfsMemoryUsage = ($ram -ge 16); Cfg_Ntfs8dot3 = $false }; Quando = 'Reboot'
+           PorQue = 'Gravar a data de ultimo acesso a cada leitura gera escrita desnecessaria em disco virtual.'
+           Correcao = 'Desliga o ultimo acesso' + $(if ($ram -ge 16) { ' e amplia o cache de metadados (RAM >= 16 GB).' } else { '.' }) }
+        @{ Id = 'opt.defprofile'; Titulo = 'Perfil padrao leve para novos usuarios'; Categoria = 'Desempenho'; Fn = { Opt-DefaultUserProfile }; Vars = @{ Cfg_DefaultUserNoBgApps = $false }; Quando = 'Novos perfis'
+           PorQue = 'Efeitos visuais e conteudo sugerido pesam no RDP e na CPU de cada sessao nova.'
+           Correcao = 'Ajusta o perfil Default (usuarios existentes nao sao alterados). Copia da hive guardada para rollback.' }
+        @{ Id = 'opt.print3'; Titulo = 'Isolar drivers de impressora antigos (Tipo 3)'; Categoria = 'Impressao'; Fn = { Opt-IsolateType3Drivers }; Vars = @{ Cfg_PrintIsolateIncludeNone = $false }; Quando = 'Proximo reinicio do Spooler ou reboot'
+           PorQue = 'Driver Tipo 3 com defeito derruba o Spooler e a impressao para todos. Isolado, so ele falha.'
+           Correcao = 'Marca os drivers Tipo 3 como Isolado (igual ao Gerenciamento de Impressao). A suite nao reinicia o Spooler.' }
+        @{ Id = 'opt.pagefile'; Titulo = 'Pagefile fixo e dimensionado'; Categoria = 'Memoria'; Fn = { Opt-Pagefile }; Vars = @{ PagefileSizeGB = 0 }; Quando = 'Reboot'
+           PorQue = 'Com memoria comprometida alta, o pagefile automatico cresce aos poucos e fragmenta; programas podem falhar por falta de memoria virtual.'
+           Correcao = 'Fixa o pagefile em C: em metade da RAM (8 a 32 GB), se houver espaco.' }
+    )
+}
+
+function Get-SmartFixAction {
+    # Devolve o que executar para aplicar uma sugestao (sem montar codigo a partir de texto)
+    param([string]$Id)
+    if ($Id -like 'opt.*') {
+        $e = Get-SmartOptCatalog | Where-Object { $_.Id -eq $Id } | Select-Object -First 1
+        if ($e) { return @{ Titulo = $e.Titulo; Fn = $e.Fn; Vars = $e.Vars } }
+        return $null
+    }
+    if ($Id -match '^fix\.svc\.([A-Za-z0-9_]+)$') {
+        $n = $Matches[1]
+        $mode = if ($n -eq 'WSearch') { 'AutomaticDelayed' } else { 'Manual' }
+        return @{ Titulo = "Reativar servico $n"; Fn = { Fix-SmartServiceStart -Name $SmartSvcName -Mode $SmartSvcMode }; Vars = @{ SmartSvcName = $n; SmartSvcMode = $mode } }
+    }
+    switch ($Id) {
+        'fix.rss'        { return @{ Titulo = 'Reativar RSS global'; Fn = { Fix-SmartRss }; Vars = @{} } }
+        'fix.storsvc'    { return @{ Titulo = 'StorSvc: isolar e liberar a memoria'; Fn = { Repair-StorSvc }; Vars = @{} } }
+        'fix.time'       { return @{ Titulo = 'Sincronizar a hora com o dominio'; Fn = { Repair-TimeSync }; Vars = @{} } }
+        'fix.printqueue' { return @{ Titulo = 'Remover trabalhos de impressao travados'; Fn = { Repair-PrintQueue }; Vars = @{} } }
+        'fix.disclimit'  { return @{ Titulo = 'Limite para sessoes desconectadas (8 h)'; Fn = { Fix-SmartDisconnectLimit }; Vars = @{} } }
+        'fix.av'         { return @{ Titulo = 'Exclusoes recomendadas no Defender'; Fn = { Fix-SmartAvExclusions }; Vars = @{} } }
+        'fix.redir'      { return @{ Titulo = 'Liberar clipboard e redirecionamentos do RDP'; Fn = { Fix-SmartRdpRedirection }; Vars = @{} } }
+        'fix.compclean'  { return @{ Titulo = 'Limpeza do WinSxS (DISM)'; Fn = { Repair-ComponentCleanup }; Vars = @{} } }
+    }
+    return $null
+}
+
+# ---------- correcoes novas (as demais reutilizam funcoes da suite) ----------
+function Fix-SmartRss {
+    $off = Get-NetOffloadGlobalSetting -ErrorAction Stop
+    if ("$($off.ReceiveSideScaling)" -ne 'Disabled') { Write-Log '  = RSS ja esta ativo' 'DarkGray'; return }
+    if ((Get-SessionSummary).Total -gt 0) { Add-Warn 'Ha sessoes conectadas: RSS nao foi alterado. Rode sem usuarios (alguns drivers piscam a rede na troca).'; return }
+    if (-not $script:DryRun) {
+        Add-Backup 'Rss' @{ OldValue = 'Disabled' }
+        Set-NetOffloadGlobalSetting -ReceiveSideScaling Enabled -ErrorAction Stop
+    }
+    Record-Change 'RSS global' 'Disabled' 'Enabled' 'Imediato (reboot recomendado)'
+}
+
+function Fix-SmartServiceStart {
+    # Volta o tipo de inicio de um servico desativado pelo V7. Nao inicia o servico agora.
+    param([string]$Name, [ValidateSet('Manual', 'AutomaticDelayed')][string]$Mode = 'Manual')
+    $info = Get-SvcStartInfo $Name
+    if (-not $info) { Write-Log "  - $Name nao existe neste sistema" 'DarkGray'; return }
+    $old = Convert-StartText $info.Start $info.Delayed
+    if ($info.Start -ne 4) { Write-Log "  = $Name ja nao esta desativado ($old)" 'DarkGray'; return }
+    if (-not $script:DryRun) {
+        Add-Backup 'Service' @{ Name = $Name; Start = $info.Start; Delayed = $info.Delayed; WasRunning = $false; Template = $false }
+        Set-SvcStartRaw -Name $Name -Mode $Mode
+    }
+    Record-Change "Servico $Name" $old $Mode 'Proximo uso ou boot (nao e iniciado agora)'
+}
+
+function Fix-SmartDisconnectLimit {
+    $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+    Set-RegValue $pol 'MaxDisconnectionTime' 28800000 -Item 'Encerrar sessoes desconectadas apos 8 h' -Effect 'Novas desconexoes' | Out-Null
+    Add-Recommendation 'Limite de 8 h para sessoes desconectadas gravado na politica local. Se houver GPO de dominio para isso, ela prevalece.'
+}
+
+function Fix-SmartAvExclusions {
+    $items = @(Get-AvExclusionSuggestions | Where-Object { -not $_.JaExiste -and $_.Grupo -ne 'Impressao' })
+    Apply-DefenderExclusions -Items $items
+}
+
+function Get-SmartRdpBlocked {
+    $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+    $ws  = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp'
+    $out = @()
+    foreach ($n in @('fDisableClip', 'fDisableCdm', 'fDisableCpm')) {
+        foreach ($k in @($pol, $ws)) {
+            $st = Get-RegState $k $n
+            if ($st.Existed -and $st.Value -eq 1) { $out += [pscustomobject]@{ Nome = $n; Chave = $k } }
+        }
+    }
+    return $out
+}
+
+function Fix-SmartRdpRedirection {
+    $names = @{ fDisableClip = 'Clipboard'; fDisableCdm = 'Unidades'; fDisableCpm = 'Impressoras' }
+    foreach ($b in Get-SmartRdpBlocked) {
+        Set-RegValue $b.Chave $b.Nome 0 -Item ("Liberar {0} ({1})" -f $names[$b.Nome], $b.Nome) -Effect 'Proxima conexao de cada usuario' | Out-Null
+    }
+    Add-Recommendation 'Se o bloqueio de redirecionamento vier de GPO do dominio, ele volta no proximo gpupdate: ajuste a GPO.'
+}
+
+# ---------- motor ----------
+function Invoke-SmartWithVars {
+    # Executa um passo com flags temporarias e devolve as flags originais no fim
+    param([hashtable]$Vars, [scriptblock]$Body)
+    $saved = @{}
+    foreach ($k in @($Vars.Keys)) {
+        $saved[$k] = Get-Variable -Name $k -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+        Set-Variable -Name $k -Value $Vars[$k] -Scope Script
+    }
+    try { & $Body }
+    finally { foreach ($k in @($saved.Keys)) { Set-Variable -Name $k -Value $saved[$k] -Scope Script } }
+}
+
+function Invoke-SmartDryRun {
+    param([hashtable]$Entry)
+    $script:DryRun = $true
+    $script:ChangeLog = New-Object System.Collections.ArrayList
+    $script:CurrentModule = $Entry.Titulo
+    $script:ModuleWarnings = 0; $script:ModuleChanges = 0
+    $err = $null
+    try { Invoke-SmartWithVars $Entry.Vars $Entry.Fn } catch { $err = $_.Exception.Message }
+    return [pscustomobject]@{ Changes = @($script:ChangeLog); Error = $err }
+}
+
+function Get-SmartAudit {
+    param([string]$Section, [string]$Item)
+    if (-not $script:Audit.Contains($Section)) { return $null }
+    return @($script:Audit[$Section] | Where-Object { $_.Item -eq $Item }) | Select-Object -First 1
+}
+
+function Get-SmartScore {
+    param([object[]]$Findings)
+    $pts = 0
+    foreach ($f in $Findings) { $pts += $script:SmartSevPts[$f.Severidade] }
+    $score = [int][Math]::Max(0, [Math]::Min(100, 100 - $pts))
+    $faixa = if ($score -ge 90) { 'Excelente' } elseif ($score -ge 75) { 'Bom' } elseif ($score -ge 55) { 'Atencao' } else { 'Critico' }
+    return [pscustomobject]@{ Pontuacao = $score; Faixa = $faixa }
+}
+
+function Invoke-SmartAnalysis {
+    # Somente leitura. Devolve e guarda em $script:SmartResult a lista de sugestoes.
+    param([switch]$WindowsUpdate)
+    $prevDry = $script:DryRun
+    $keepChanges = $script:ChangeLog; $keepResults = $script:ModuleResults
+    $script:Audit = [ordered]@{}
+    $script:Recommend = New-Object System.Collections.ArrayList
+    $script:ModuleResults = New-Object System.Collections.ArrayList
+    $list = New-Object System.Collections.ArrayList
+    $script:QuietLog = $true
+    try {
+        Write-Host '  progresso: 5  coletando metricas' -ForegroundColor DarkGray
+        $ctx = Get-SmartContext
+        $m = $ctx.Metricas
+
+        # 1) Auditorias da suite (somente leitura)
+        Write-Host '  progresso: 15  auditorias' -ForegroundColor DarkGray
+        $script:DryRun = $true
+        foreach ($a in @(@('Auditoria: hardware e disco', { Aud-Hardware }), @('Auditoria: sessoes e RDS/TSplus', { Aud-Sessions }),
+                         @('Auditoria: reboot pendente', { Aud-PendingReboot }), @('Auditoria: configuracao atual', { Aud-Config }),
+                         @('Auditoria: eventos', { Aud-Events }), @('Auditoria: AD/DNS/hora', { if ($Aud_AD) { Aud-AD } }),
+                         @('Auditoria: impressao', { Aud-Spooler }))) {
+            Invoke-Module $a[0] $true $a[1]
+        }
+        if ($WindowsUpdate) { Invoke-Module 'Auditoria: Windows Update' $true { Aud-WindowsUpdate } }
+        $health = Get-HealthScore $m
+
+        # 2) Simulacao dos modulos de otimizacao
+        $cat = @(Get-SmartOptCatalog)
+        $i = 0
+        foreach ($e in $cat) {
+            $i++
+            Write-Host ("  progresso: {0}  simulando: {1}" -f (20 + [int](60 * $i / $cat.Count)), $e.Titulo) -ForegroundColor DarkGray
+            if ($e.Id -eq 'opt.fairshare' -and -not $ctx.Rds) { continue }
+            if ($e.Id -eq 'opt.pagefile' -and -not ($ctx.PagefileAuto -and $m.Commit -ge 75 -and $ctx.RamGB -ge 8)) { continue }
+            if ($e.Id -eq 'opt.print3') { try { if (@(Get-Type3Drivers).Count -eq 0) { continue } } catch { continue } }
+            $r = Invoke-SmartDryRun $e
+            if ($r.Error) { Write-Log "  Analise de '$($e.Titulo)' falhou: $($r.Error)" 'DarkGray'; continue }
+            $ch = @($r.Changes)
+            if ($ch.Count -eq 0) { continue }
+            $det = @($ch | ForEach-Object { "{0}: {1} -> {2}" -f $_.Item, $_.Antes, $_.Depois })
+            try {
+            $p = @{ Id = $e.Id; Titulo = $e.Titulo; Categoria = $e.Categoria; PorQue = $e.PorQue; Correcao = $e.Correcao; Quando = $e.Quando; Detalhes = $det
+                    Severidade = 'Baixo'; Problema = ("{0} ajuste(s) pendente(s)." -f $ch.Count) }
+            switch ($e.Id) {
+                'opt.v7'       { $p.Severidade = 'Alto'; $p.Problema = "Encontrados $($ch.Count) residuo(s) de otimizacao antiga que prejudicam rede, busca ou impressao." }
+                'opt.rdptcp'   {
+                    $tr = Get-RdpTransportState
+                    $p.Severidade = if ($tr.UdpOuvindo) { 'Alto' } else { 'Medio' }
+                    $p.Problema = "Transporte RDP: $($tr.Texto)$(if ($tr.UdpOuvindo) { '. UDP 3389 esta em uso' })."
+                    $p.Usuarios = 'Ninguem cai. Vale quando cada usuario conectar de novo'
+                }
+                'opt.fairshare' { $p.Severidade = 'Alto'; $p.Problema = 'Fair Share do RDS esta desligado.'; $p.Usuarios = 'Ninguem cai. Vale apos o reboot' }
+                'opt.power'    { $p.Severidade = 'Medio'; $p.Problema = "Plano de energia ativo: $($ch[0].Antes)." }
+                'opt.services' {
+                    $run = @(Get-Service DiagTrack, SysMain -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' })
+                    $p.Severidade = if ($run.Count -gt 0) { 'Medio' } else { 'Baixo' }
+                    $p.Problema = "$($ch.Count) servico(s) desnecessario(s) ativo(s)$(if ($run.Count) { ', incluindo ' + (($run | ForEach-Object Name) -join ' e ') + ' rodando agora' })."
+                }
+                'opt.usersvc'  { $p.Severidade = if ($ctx.Sessoes -ge 10) { 'Medio' } else { 'Baixo' }; $p.Problema = "$($ch.Count) modelo(s) de servico por usuario ativo(s); com $($ctx.Sessoes) sessao(oes) isso multiplica processos." }
+                'opt.browser'  {
+                    $p.Severidade = if ($ctx.NavegadoresMB -ge 1024) { 'Alto' } elseif ($ctx.Navegadores -gt 0) { 'Medio' } else { 'Baixo' }
+                    $p.Problema = if ($ctx.Navegadores -gt 0) { "Agora ha $($ctx.Navegadores) processo(s) de Edge/Chrome nas sessoes usando $($ctx.NavegadoresMB) MB." } else { 'Navegadores sem as politicas que impedem execucao em segundo plano.' }
+                }
+                'opt.cpu'      { $p.Severidade = if ($ctx.Sessoes -ge 5) { 'Medio' } else { 'Baixo' }; $p.Problema = "Agendamento de CPU atual: $($ch[0].Antes)." }
+                'opt.temp'     {
+                    $mb = 0; if ("$($ch[0].Depois)" -match '([\d\.,]+)\s*MB') { $mb = [double]($Matches[1] -replace ',', '.') }
+                    $p.Severidade = if ($mb -ge 5120) { 'Alto' } elseif ($mb -ge 1024) { 'Medio' } else { 'Baixo' }
+                    if ($m.DiscoLivrePct -lt 15 -and $mb -ge 100) { $p.Severidade = 'Alto' }
+                    $p.Problema = "$($ch[0].Antes) temporarios com mais de 7 dias, cerca de $mb MB."
+                }
+                'opt.hiber'    { $p.Severidade = if ($m.DiscoLivrePct -lt 15) { 'Medio' } else { 'Baixo' }; $p.Problema = 'Hibernacao ativa (hiberfil.sys ocupa disco).' }
+                'opt.heap'     {
+                    $p.Severidade = if ($ctx.WinThor -gt 0 -or $ctx.Sessoes -ge 15) { 'Medio' } else { 'Baixo' }
+                    $p.Problema = "Desktop heap abaixo do recomendado para $($ctx.RamGB) GB de RAM$(if ($ctx.WinThor) { " e $($ctx.WinThor) processo(s) do WinThor abertos" })."
+                    $p.Usuarios = 'Ninguem cai. Vale apos o reboot'
+                }
+                'opt.print3'   { $p.Severidade = 'Medio'; $p.Risco = 'Moderado'; $p.Recomendada = $false; $p.Problema = "$($ch.Count) driver(s) de impressora Tipo 3 rodando dentro do Spooler."; $p.Usuarios = 'Ninguem cai. Raramente um driver antigo nao funciona isolado: teste a impressao apos o reinicio do Spooler' }
+                'opt.pagefile' { $p.Severidade = if ($m.Commit -ge 90) { 'Alto' } else { 'Medio' }; $p.Problema = "Memoria comprometida em $($m.Commit)% com pagefile automatico."; $p.Usuarios = 'Ninguem cai. Vale apos o reboot' }
+                'opt.ntfs'     { $p.Severidade = 'Baixo'; $p.Problema = 'NTFS grava a data de ultimo acesso em cada leitura.' }
+                'opt.defprofile' { $p.Problema = 'Perfil padrao com efeitos visuais e conteudo sugerido do Windows.'; $p.Usuarios = 'So novos perfis; usuarios atuais nao mudam' }
+                'opt.policies' { $p.Problema = "$($ch.Count) politica(s) de desempenho/privacidade nao configurada(s)." }
+                'opt.tasks'    { $p.Problema = "$($ch.Count) tarefa(s) de telemetria habilitada(s)." }
+            }
+            [void]$list.Add((New-SmartFinding @p))
+            } catch { Write-Log "  Analise de '$($e.Titulo)' incompleta: $($_.Exception.Message)" 'DarkGray' }
+        }
+        $script:ChangeLog = New-Object System.Collections.ArrayList
+
+        # 3) Problemas detectados que tem correcao na suite
+        Write-Host '  progresso: 85  verificando problemas conhecidos' -ForegroundColor DarkGray
+        try {
+            if ("$((Get-NetOffloadGlobalSetting -ErrorAction Stop).ReceiveSideScaling)" -eq 'Disabled') {
+                $lp = [Environment]::ProcessorCount
+                [void]$list.Add((New-SmartFinding -Id 'fix.rss' -Titulo 'Reativar RSS (rede em varios nucleos)' -Categoria 'Rede e estabilidade' -Severidade $(if ($lp -ge 4) { 'Medio' } else { 'Baixo' }) `
+                    -Problema "RSS global desativado com $lp vCPU (provavel residuo do V7)." -PorQue 'Sem RSS todo o trafego de rede (RDP de todos os usuarios) e processado por um unico nucleo.' `
+                    -Correcao 'Set-NetOffloadGlobalSetting -ReceiveSideScaling Enabled.' -Risco 'Janela de manutencao' -Usuarios 'Alguns drivers de rede piscam a conexao na troca: so e aplicado sem usuarios conectados' `
+                    -Quando 'Imediato (reboot recomendado)' -Recomendada ($ctx.Sessoes -eq 0) -BloqueiaComSessoes $true))
+            }
+        } catch { }
+
+        try {
+            $ss = Get-StorSvcState
+            if ($ss -and ($ss.WSMB -ge 1024 -or $ss.State -match 'Pending')) {
+                $shared = @($ss.Shared | ForEach-Object { $_.Name })
+                $sev = if ($ss.WSMB -ge 2048 -or $ss.State -match 'Pending') { 'Critico' } else { 'Alto' }
+                [void]$list.Add((New-SmartFinding -Id 'fix.storsvc' -Titulo 'StorSvc consumindo memoria (vazamento)' -Categoria 'Memoria' -Severidade $sev `
+                    -Problema ("StorSvc com {0:N0} MB de RAM, estado {1}." -f $ss.WSMB, $ss.State) -PorQue 'O Servico de Armazenamento cresce sem parar neste cenario (caso ja validado nos seus servidores) e tira memoria das sessoes.' `
+                    -Correcao 'Procedimento validado: isola o StorSvc em processo proprio, inicio Manual e encerra o processo; o Windows religa por gatilho.' `
+                    -Risco $(if ($shared.Count) { 'Moderado' } else { 'Seguro' }) -Usuarios $(if ($shared.Count) { "Processo compartilhado com $($shared -join ', '): unidades/impressoras redirecionadas podem sumir ate o usuario reconectar" } else { 'Ninguem cai' }) `
+                    -Quando 'Imediato (valida por 1 minuto)' -Digitar $(if ($shared.Count -and $ss.PID -gt 0 -and $ctx.Sessoes -gt 0) { 'ISOLAR' } else { '' }) -Recomendada $true))
+            }
+        } catch { }
+
+        $svcInfo = [ordered]@{
+            DoSvc          = @('Medio', 'Windows Update pode falhar ao baixar atualizacoes.', 'Manual', $true)
+            WSearch        = @('Medio', 'Busca do Outlook e do menu Iniciar fica lenta ou nao funciona.', 'Automatico atrasado (a indexacao inicial pesa: prefira fora do expediente)', $false)
+            WerSvc         = @('Baixo', 'Sem relatorios de falha de aplicativos, o diagnostico de travamentos fica mais dificil.', 'Manual', $true)
+            RemoteRegistry = @('Baixo', 'Ferramentas de gerenciamento e inventario remoto podem falhar.', 'Manual', $true)
+        }
+        foreach ($n in $svcInfo.Keys) {
+            $si = Get-SvcStartInfo $n
+            if ($si -and $si.Start -eq 4) {
+                $v = $svcInfo[$n]
+                [void]$list.Add((New-SmartFinding -Id "fix.svc.$n" -Titulo "Reativar o servico $n" -Categoria 'Estabilidade' -Severidade $v[0] `
+                    -Problema "$n esta desativado." -PorQue $v[1] -Correcao "Muda o inicio para $($v[2]). Nao inicia o servico agora." -Quando 'Proximo uso ou boot' -Recomendada $v[3]))
+            }
+        }
+
+        if ($ctx.Dominio) {
+            try {
+                $src = ((& w32tm.exe /query /source 2>&1) -join ' ').Trim()
+                if ($src -match 'Local CMOS|Free-running') {
+                    [void]$list.Add((New-SmartFinding -Id 'fix.time' -Titulo 'Hora sem sincronizar com o dominio' -Categoria 'Dominio' -Severidade 'Medio' `
+                        -Problema "Fonte de hora: $src." -PorQue 'Diferenca de mais de 5 minutos para o DC quebra o Kerberos: logons falham e mapeamentos somem.' `
+                        -Correcao 'Configura a fonte para a hierarquia do dominio e forca a sincronizacao (w32tm).'))
+                }
+            } catch { }
+            $sc = Get-SmartAudit 'Active Directory / DNS / Hora' 'Canal seguro'
+            if ($sc -and $sc.Status -eq 'CRITICO') {
+                [void]$list.Add((New-SmartFinding -Id 'man.secchan' -Titulo 'Relacao de confianca com o dominio quebrada' -Categoria 'Dominio' -Severidade 'Critico' -Automatica $false -Pagina 'domain' `
+                    -Problema 'Test-ComputerSecureChannel falhou.' -PorQue 'Novos logons podem falhar com "a relacao de confianca falhou".' -Correcao 'Pagina Dominio e DNS > Reparar canal seguro (pede credencial de administrador do dominio).'))
+            }
+            $dn = Get-SmartAudit 'Active Directory / DNS / Hora' 'DNS'
+            if ($dn -and $dn.Status -eq 'CRITICO') {
+                [void]$list.Add((New-SmartFinding -Id 'man.dns' -Titulo 'DNS nao resolve o dominio' -Categoria 'Dominio' -Severidade 'Critico' -Automatica $false -Pagina 'domain' `
+                    -Problema $dn.Detalhe -PorQue 'Logon lento, GPO sem aplicar e mapeamentos falhando.' -Correcao 'Pagina Dominio e DNS: confira os servidores DNS das placas (devem ser os DCs).'))
+            }
+        }
+
+        try {
+            $stuck = 0
+            $lim = (Get-Date).AddHours(-$StuckJobHours)
+            foreach ($pr in @(Get-Printer -ErrorAction Stop)) {
+                $stuck += @(Get-PrintJob -PrinterObject $pr -ErrorAction SilentlyContinue | Where-Object { "$($_.JobStatus)" -match 'Error|Erro|Blocked|Deleting' -and $_.SubmittedTime -lt $lim }).Count
+            }
+            if ($stuck -gt 0) {
+                [void]$list.Add((New-SmartFinding -Id 'fix.printqueue' -Titulo 'Trabalhos de impressao travados' -Categoria 'Impressao' -Severidade 'Medio' `
+                    -Problema "$stuck trabalho(s) em erro ha mais de $StuckJobHours h." -PorQue 'Trabalho travado segura a fila: os seguintes nao imprimem.' `
+                    -Correcao 'Remove so esses trabalhos, sem reiniciar o Spooler.'))
+            }
+        } catch { }
+        $sp = Get-SmartAudit 'Impressao' 'Servico Spooler'
+        if ($sp -and $sp.Status -eq 'CRITICO') {
+            [void]$list.Add((New-SmartFinding -Id 'man.spooler' -Titulo 'Spooler de impressao parado' -Categoria 'Impressao' -Severidade 'Critico' -Automatica $false -Pagina 'repair' `
+                -Problema "Spooler: $($sp.Detalhe)." -PorQue 'Ninguem imprime.' -Correcao 'Pagina Reparos do Windows > Reiniciar o Spooler (pede confirmacao digitada).'))
+        }
+
+        $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
+        $dl = Get-RegState $pol 'MaxDisconnectionTime'
+        if (-not $dl.Existed -and $ctx.Desconectadas -gt 0) {
+            [void]$list.Add((New-SmartFinding -Id 'fix.disclimit' -Titulo 'Sessoes desconectadas sem limite de tempo' -Categoria 'Sessoes RDP' -Severidade $(if ($ctx.Desconectadas -ge 5) { 'Medio' } else { 'Baixo' }) `
+                -Problema "$($ctx.Desconectadas) sessao(oes) desconectada(s) e nenhuma politica de limite." -PorQue 'Sessao desconectada continua com o ERP e o navegador abertos, ocupando RAM, licenca e conexoes no Oracle.' `
+                -Correcao 'Politica: o Windows encerra sessoes desconectadas ha mais de 8 h. Para limpar agora, use o Gerenciador de sessoes.' -Risco 'Moderado' `
+                -Usuarios 'Quem esta conectado nao e afetado. Sessao desconectada ha mais de 8 h e encerrada e o que nao foi salvo nela se perde' -Quando 'Proximas desconexoes' -Recomendada $false))
+        }
+
+        try {
+            $blk = @(Get-SmartRdpBlocked)
+            if ($blk.Count -gt 0) {
+                $nm = @{ fDisableClip = 'clipboard'; fDisableCdm = 'unidades'; fDisableCpm = 'impressoras' }
+                $what = ($blk | ForEach-Object { $nm[$_.Nome] } | Sort-Object -Unique) -join ', '
+                [void]$list.Add((New-SmartFinding -Id 'fix.redir' -Titulo 'Redirecionamentos do RDP bloqueados' -Categoria 'Sessoes RDP' -Severidade 'Baixo' `
+                    -Problema "Bloqueado neste servidor: $what." -PorQue 'Se o bloqueio nao for proposital, usuarios nao conseguem copiar e colar, abrir arquivos locais ou imprimir na impressora local.' `
+                    -Correcao 'Libera os itens bloqueados (politica local e RDP-Tcp). Se o bloqueio for regra de seguranca, ignore.' -Quando 'Proxima conexao de cada usuario' -Recomendada $false))
+            }
+        } catch { }
+
+        try {
+            $avs = @(Get-AvProducts)
+            $def = $avs | Where-Object { $_.Defender -and $_.Modo -match 'Normal' } | Select-Object -First 1
+            $other = @($avs | Where-Object { -not $_.Defender })
+            if ($def -and $other.Count -gt 0) {
+                [void]$list.Add((New-SmartFinding -Id 'man.av2' -Titulo 'Dois antivirus ativos' -Categoria 'Seguranca' -Severidade 'Alto' -Automatica $false -Pagina 'av' `
+                    -Problema "Defender em modo ativo junto com $($other.Nome -join ', ')." -PorQue 'Dois antivirus escaneando em tempo real dobram o custo de abrir cada arquivo e programa.' `
+                    -Correcao 'Coloque o Defender em modo passivo ou desinstale o recurso (decisao de seguranca; nao e feito pela suite).'))
+            }
+            $merge = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' -Name DisableLocalAdminMerge -ErrorAction SilentlyContinue).DisableLocalAdminMerge
+            if ($def -and $merge -ne 1) {
+                $miss = @(Get-AvExclusionSuggestions | Where-Object { -not $_.JaExiste -and $_.Grupo -ne 'Impressao' })
+                if ($miss.Count -gt 0) {
+                    $grp = ($miss | ForEach-Object Grupo | Sort-Object -Unique) -join ', '
+                    [void]$list.Add((New-SmartFinding -Id 'fix.av' -Titulo "Exclusoes do Defender para $grp" -Categoria 'Seguranca' -Severidade 'Medio' `
+                        -Problema "$($miss.Count) exclusao(oes) recomendada(s) ausente(s) no Defender." -PorQue 'O Defender escaneia cada abertura de modulo do ERP e de container de perfil, deixando telas e logons lentos.' `
+                        -Correcao 'Adiciona as exclusoes listadas (com backup). Esses caminhos deixam de ser escaneados em tempo real.' -Risco 'Moderado' -Recomendada $false `
+                        -Detalhes @($miss | ForEach-Object { "{0}: {1}" -f $_.Tipo, $_.Valor })))
+                }
+            }
+        } catch { }
+
+        # 4) Situacoes que pedem decisao ou acao fora da suite
+        if ($m.DiscoLivrePct -lt 15) {
+            [void]$list.Add((New-SmartFinding -Id 'fix.compclean' -Titulo 'Pouco espaco no disco do sistema' -Categoria 'Disco' -Severidade $(if ($m.DiscoLivrePct -lt 10) { 'Critico' } else { 'Alto' }) `
+                -Problema ("{0} com {1} GB livres ({2}%)." -f $env:SystemDrive, $m.DiscoLivreGB, $m.DiscoLivrePct) -PorQue 'Abaixo de 10% o Windows Update falha, perfis nao carregam e o pagefile nao cresce.' `
+                -Correcao 'Limpeza do WinSxS (DISM StartComponentCleanup). Some tambem as sugestoes de TEMP, hibernacao e perfis antigos.' -Risco 'Janela de manutencao' `
+                -Usuarios 'Ninguem cai, mas o servidor fica mais lento por 10 a 40 minutos' -Quando 'Imediato (10 a 40 min)' -Recomendada $false))
+        }
+        if ($m.Commit -ge 90 -or $m.RAM -ge 90) {
+            $top = (Get-Process -ErrorAction SilentlyContinue | Group-Object ProcessName | ForEach-Object { [pscustomobject]@{ N = $_.Name; MB = [int](($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB) } } |
+                    Sort-Object MB -Descending | Select-Object -First 5 | ForEach-Object { "$($_.N) $($_.MB) MB" }) -join ', '
+            [void]$list.Add((New-SmartFinding -Id 'man.ram' -Titulo 'Memoria no limite' -Categoria 'Memoria' -Severidade $(if ($m.Commit -ge 90) { 'Critico' } else { 'Alto' }) -Automatica $false -Pagina 'sess' `
+                -Problema "RAM em uso $($m.RAM)%, memoria comprometida $($m.Commit)%, $($ctx.Sessoes) sessao(oes) ($([Math]::Round($ctx.RamGB * 1024 / [Math]::Max(1, $ctx.Sessoes))) MB por sessao)." `
+                -PorQue 'Perto de 100% de memoria comprometida os programas comecam a fechar sozinhos.' -Detalhes @("Maiores consumidores: $top") `
+                -Correcao 'Encerre sessoes desconectadas (pagina Sessoes), aplique as sugestoes de memoria acima e avalie aumentar a RAM da VM.'))
+        }
+        if ($m.LatenciaMs -ge 20) {
+            [void]$list.Add((New-SmartFinding -Id 'man.disk' -Titulo 'Disco lento' -Categoria 'Disco' -Severidade 'Alto' -Automatica $false -Pagina 'diag' `
+                -Problema "Latencia de disco de $($m.LatenciaMs) ms na coleta." -PorQue 'Acima de 20 ms logons, abertura do ERP e impressao ficam lentos para todos.' `
+                -Correcao 'Verifique o storage do host: cache do QCOW2, discard, IOPS contratadas na OCI. Rode o DiskSpd fora do expediente (pagina Diagnosticos).'))
+        }
+        $rb = Get-SmartAudit 'Reboot pendente' 'Status'
+        if (($rb -and $rb.Status -eq 'ALERTA') -or $m.UptimeDias -ge 35) {
+            [void]$list.Add((New-SmartFinding -Id 'man.reboot' -Titulo 'Reiniciar fora do expediente' -Categoria 'Manutencao' -Severidade 'Medio' -Automatica $false -Pagina 'diag' `
+                -Problema $(if ($rb -and $rb.Status -eq 'ALERTA') { "Reboot pendente: $($rb.Detalhe). Ligado ha $($m.UptimeDias) dias." } else { "Ligado ha $($m.UptimeDias) dias sem reboot." }) `
+                -PorQue 'Atualizacoes e ajustes de Reboot (heap, Fair Share, NTFS, pagefile) so valem depois de reiniciar.' `
+                -Correcao 'Programe o reboot fora do expediente. Use "E seguro reiniciar?" na pagina Diagnosticos antes. A suite nunca reinicia sozinha.'))
+        }
+        try {
+            $stale = @(Get-StaleProfiles -Days 90)
+            if ($stale.Count -gt 0) {
+                [void]$list.Add((New-SmartFinding -Id 'man.profiles' -Titulo 'Perfis de usuario antigos ou temporarios' -Categoria 'Disco' -Severidade $(if ($stale.Count -ge 10 -or $m.DiscoLivrePct -lt 15) { 'Medio' } else { 'Baixo' }) -Automatica $false -Pagina 'profiles' `
+                    -Problema "$($stale.Count) perfil(is) sem uso ha 90 dias, temporarios ou de contas excluidas." -PorQue 'Ocupam disco e deixam a lista de perfis e o backup maiores.' `
+                    -Correcao 'Pagina Perfis de usuario: revise a lista e exclua (pede confirmacao digitada; perfis carregados nunca sao tocados).'))
+            }
+        } catch { }
+        $ev = if ($script:Audit.Contains('Erros de sistema (48 h)')) { @($script:Audit['Erros de sistema (48 h)'] | Where-Object { $_.Status -eq 'ALERTA' }) } else { @() }
+        if ($ev.Count -gt 0) {
+            [void]$list.Add((New-SmartFinding -Id 'man.events' -Titulo 'Erros recorrentes no log do sistema' -Categoria 'Manutencao' -Severidade 'Baixo' -Automatica $false -Pagina 'diag' `
+                -Problema "$($ev.Count) tipo(s) de erro nas ultimas 48 h." -PorQue 'Erros repetidos costumam anteceder travamentos.' -Detalhes @($ev | Select-Object -First 5 | ForEach-Object { "$($_.Item): $($_.Detalhe)" }) `
+                -Correcao 'Veja o detalhe no relatorio do diagnostico completo.'))
+        }
+
+        $sorted = @($list | Sort-Object Ordem, Categoria, Titulo)
+        $sc = Get-SmartScore $sorted
+        $res = [pscustomobject]@{
+            Data = Get-Date; Servidor = $env:COMPUTERNAME; Pontuacao = $sc.Pontuacao; Faixa = $sc.Faixa
+            NotaSaude = $health.Nota; Sessoes = $ctx.Sessoes; RamGB = $ctx.RamGB
+            Plataforma = $(if ($ctx.TSplus) { 'TSplus' } elseif ($ctx.Rds) { 'RDS' } else { 'Sem RDS/TSplus' })
+            Sugestoes = $sorted
+        }
+        $script:SmartResult = $res
+        $script:HealthScore = $health
+        try {
+            if (-not (Test-Path -LiteralPath $script:SmartDir)) { New-Item -ItemType Directory -Path $script:SmartDir -Force | Out-Null }
+            $json = ConvertTo-Json -InputObject $res -Depth 5
+            Set-Content -LiteralPath (Join-Path $script:SmartDir "Analise_$stamp.json") -Value $json -Encoding UTF8
+            Set-Content -LiteralPath $script:SmartLastFile -Value $json -Encoding UTF8
+        } catch { }
+        Write-Host '  progresso: 100' -ForegroundColor DarkGray
+        return $res
+    } finally {
+        $script:QuietLog = $false
+        $script:DryRun = $prevDry
+        $script:ChangeLog = $keepChanges
+        foreach ($r in $script:ModuleResults) { [void]$keepResults.Add($r) }
+        $script:ModuleResults = $keepResults
+    }
+}
+
+function Show-SmartFindings {
+    param($Result)
+    if (-not $Result) { return }
+    $col = @{ Critico = 'Red'; Alto = 'Yellow'; Medio = 'Cyan'; Baixo = 'Gray' }
+    $auto = @($Result.Sugestoes | Where-Object { $_.Automatica })
+    Write-Host ''
+    Write-Log ("ANALISE INTELIGENTE: pontuacao {0}/100 ({1}) | nota de saude {2} | {3} sugestao(oes), {4} com correcao automatica" -f $Result.Pontuacao, $Result.Faixa, $Result.NotaSaude, $Result.Sugestoes.Count, $auto.Count) 'Cyan'
+    if ($Result.Sugestoes.Count -eq 0) { Write-Log '  Nenhum problema encontrado. Servidor ja otimizado.' 'Green'; return }
+    $n = 0
+    foreach ($s in $Result.Sugestoes) {
+        $n++
+        $mark = if ($s.Recomendada) { '*' } elseif ($s.Automatica) { ' ' } else { 'M' }
+        Write-Log ("{0,3}{1} [{2}] {3}" -f $n, $mark, $s.Severidade.ToUpper(), $s.Titulo) $col[$s.Severidade]
+        Write-Log ("       Problema: {0}" -f $s.Problema) 'Gray'
+        if ($s.PorQue) { Write-Log ("       Por que : {0}" -f $s.PorQue) 'DarkGray' }
+        Write-Log ("       Correcao: {0}" -f $s.Correcao) 'Gray'
+        if ($s.Automatica) { Write-Log ("       Risco: {0} | Vale: {1} | Usuarios: {2}" -f $s.Risco, $s.Quando, $s.Usuarios) 'DarkGray' }
+        else { Write-Log '       (manual: decisao sua ou acao fora da suite)' 'DarkGray' }
+    }
+    Write-Host ''
+    Write-Host '  * = recomendada (segura com usuarios conectados)   M = manual' -ForegroundColor DarkGray
+}
+
+function Get-SmartHtml {
+    param($Result)
+    if (-not $Result) { return '' }
+    $sb = New-Object System.Text.StringBuilder
+    $col = switch ($Result.Faixa) { 'Excelente' { '#3fb950' } 'Bom' { '#3fb950' } 'Atencao' { '#d29922' } default { '#f85149' } }
+    $sevCls = @{ Critico = 'CRITICO'; Alto = 'ALERTA'; Medio = 'INFO'; Baixo = 'IGNORADO' }
+    [void]$sb.Append("<h2>Analise inteligente</h2><div class='box'><span style='font-size:30px;font-weight:700;color:$col'>$($Result.Pontuacao)</span> / 100 <b style='color:$col'>$($Result.Faixa)</b> | $($Result.Sugestoes.Count) sugestao(oes) | $($Result.Plataforma), $($Result.Sessoes) sessao(oes), $($Result.RamGB) GB RAM</div>")
+    if ($Result.Sugestoes.Count -eq 0) { [void]$sb.Append("<p>Nenhum problema encontrado.</p>"); return $sb.ToString() }
+    [void]$sb.Append("<table><tr><th>Gravidade</th><th>Sugestao</th><th>Problema e por que importa</th><th>Correcao</th><th>Risco / quando vale / usuarios</th></tr>")
+    foreach ($f in $Result.Sugestoes) {
+        $det = if (@($f.Detalhes).Count -gt 0) { '<br><small>' + ((@($f.Detalhes) | Select-Object -First 12 | ForEach-Object { HtmlEnc $_ }) -join '<br>') + '</small>' } else { '' }
+        $how = if ($f.Automatica) { "$(HtmlEnc $f.Risco)<br>$(HtmlEnc $f.Quando)<br><small>$(HtmlEnc $f.Usuarios)</small>" } else { 'Manual' }
+        [void]$sb.Append("<tr><td class='$($sevCls[$f.Severidade])'>$($f.Severidade)</td><td><b>$(HtmlEnc $f.Titulo)</b><br><small>$(HtmlEnc $f.Categoria)$(if ($f.Recomendada) { ' | recomendada' })</small></td><td>$(HtmlEnc $f.Problema)<br><small>$(HtmlEnc $f.PorQue)</small></td><td>$(HtmlEnc $f.Correcao)$det</td><td>$how</td></tr>")
+    }
+    [void]$sb.Append('</table>')
+    return $sb.ToString()
+}
+
+function Invoke-SmartApply {
+    # Aplica as sugestoes escolhidas, com backup unico para o Rollback
+    param([string[]]$Ids)
+    $sess = Get-SessionSummary
+    $script:Sessions = $sess
+    $script:DryRun = $false
+    $script:SnapBefore = Get-PerfSnapshot
+    $n = 0
+    foreach ($id in $Ids) {
+        $n++
+        Write-Host ("  progresso: {0}  {1}" -f [int](100 * ($n - 1) / [Math]::Max(1, $Ids.Count)), $id) -ForegroundColor DarkGray
+        $a = Get-SmartFixAction $id
+        if (-not $a) { Register-ModuleResult $id 'ERRO' 'Sugestao desconhecida nesta versao'; continue }
+        if ($id -eq 'fix.rss' -and $sess.Total -gt 0) { Register-ModuleResult $a.Titulo 'IGNORADO' "Ha $($sess.Total) sessao(oes): aplique sem usuarios conectados"; continue }
+        $script:DryRun = $false
+        $smartFixTitle = $a.Titulo; $smartFixFn = $a.Fn
+        Invoke-SmartWithVars $a.Vars { Invoke-Module $smartFixTitle $true $smartFixFn } | Out-Null
+    }
+    $script:DryRun = $false
+    $script:SnapAfter = Get-PerfSnapshot
+    $script:SnapTitle = 'Antes x depois (imediato; ajustes de reboot/logon valem depois)'
+    $real = @($script:ChangeLog | Where-Object { -not $_.Simulado })
+    if ($real.Count -gt 0) {
+        try { Save-OptimizationSnapshots } catch { }
+        try { Add-HistoryPoint (Get-QuickMetrics) 'Analise inteligente' } catch { }
+    }
+}
+
+function Run-SmartAnalysis {
+    param([switch]$WindowsUpdate)
+    $script:RunTitle = 'Analise inteligente'
+    Show-Banner $script:RunTitle
+    Write-Log 'Analisando o servidor. Somente leitura: nada e alterado (1 a 3 minutos).' 'Cyan'
+    $r = Invoke-SmartAnalysis -WindowsUpdate:$WindowsUpdate
+    Show-SmartFindings $r
+    $script:GuiExtra = $r
+    Show-FinalSummary
+}
+
+function Run-SmartApply {
+    param([string[]]$Ids)
+    $script:RunTitle = 'Analise inteligente - correcoes aplicadas'
+    Show-Banner $script:RunTitle
+    $prev = $null
+    if (Test-Path -LiteralPath $script:SmartLastFile) { try { $prev = Get-Content -LiteralPath $script:SmartLastFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { } }
+    $Ids = @($Ids | Where-Object { $_ } | Select-Object -Unique)
+    if ($Ids.Count -eq 0) { Write-Log 'Nenhuma sugestao escolhida.' 'Yellow'; return }
+    Write-Log ("Aplicando {0} correcao(oes) aceitas. Backup para rollback: {1}" -f $Ids.Count, $backupFileNew) 'Cyan'
+    $Yes = $true   # o operador ja aceitou a lista; acoes de alto impacto ainda pedem confirmacao digitada
+    Invoke-SmartApply -Ids $Ids
+    Write-Log 'Reanalisando para conferir o resultado...' 'DarkGray'
+    # A reanalise refaz as auditorias: guarda o que os reparos registraram para o relatorio
+    $applyAudit = $script:Audit; $applyRec = @($script:Recommend)
+    $r = Invoke-SmartAnalysis
+    foreach ($k in @($applyAudit.Keys)) { if (-not $script:Audit.Contains($k)) { $script:Audit[$k] = $applyAudit[$k] } }
+    foreach ($t in $applyRec) { Add-Recommendation $t }
+    if ($prev) {
+        Add-Audit 'Resultado da analise' 'Pontuacao' $(if ($r.Pontuacao -ge $prev.Pontuacao) { 'OK' } else { 'ALERTA' }) ("{0} -> {1} ({2})" -f $prev.Pontuacao, $r.Pontuacao, $r.Faixa)
+    }
+    $pend = @($script:ChangeLog | Where-Object { -not $_.Simulado -and $_.Efeito -match 'Reboot|reboot|Spooler|logon' })
+    if ($pend.Count -gt 0) { Add-Recommendation "$($pend.Count) ajuste(s) aplicados valem so apos reboot, reinicio do Spooler ou novo logon. A suite nao reinicia nada sozinha." }
+    Show-SmartFindings $r
+    $script:GuiExtra = $r
+    Show-FinalSummary
+}
+
+function Show-SmartConsole {
+    Run-SmartAnalysis
+    $r = $script:SmartResult
+    if (-not $r -or $r.Sugestoes.Count -eq 0) { return }
+    $sug = @($r.Sugestoes)
+    Write-Host ''
+    Write-Host '  R = aplicar as recomendadas (*)   1,3,5 = escolher pelos numeros   ENTER = sair sem alterar' -ForegroundColor Cyan
+    $ans = Read-Host '  Escolha'
+    $ids = @()
+    if ($ans -match '^\s*[rR]\s*$') { $ids = @($sug | Where-Object { $_.Recomendada } | ForEach-Object Id) }
+    elseif ($ans -match '\d') {
+        foreach ($p in ($ans -split '[,; ]+')) {
+            if ($p -match '^\d+$' -and [int]$p -ge 1 -and [int]$p -le $sug.Count) {
+                $s = $sug[[int]$p - 1]
+                if ($s.Automatica) { $ids += $s.Id } else { Write-Host "  $p : '$($s.Titulo)' e manual. $($s.Correcao)" -ForegroundColor Yellow }
+            }
+        }
+    }
+    $ids = @($ids | Select-Object -Unique)
+    if ($ids.Count -eq 0) { Write-Host '  Nada aplicado.' -ForegroundColor Gray; return }
+    Write-Host ''
+    foreach ($id in $ids) { $s = $sug | Where-Object { $_.Id -eq $id }; Write-Host ("   - {0}  [{1}; vale: {2}]" -f $s.Titulo, $s.Risco, $s.Quando) -ForegroundColor Gray }
+    if (-not (Confirm-Action "  Aplicar $($ids.Count) correcao(oes) agora (com backup)?")) { Write-Host '  Cancelado.' -ForegroundColor Yellow; return }
+    Reset-RunState
+    Run-SmartApply -Ids $ids
+}
+
+# ==============================================================================
 # EXECUCAO
 # ==============================================================================
 if ($Acao -ne 'Biblioteca') {
@@ -4557,6 +5213,19 @@ if ($Acao -ne 'Biblioteca') {
     switch ($Acao) {
         'Menu'        { Show-MainMenu }
         'Diagnostico' { Run-Diagnostics }
+        'Analisar'    {
+            Run-SmartAnalysis -WindowsUpdate:$ComWindowsUpdate
+            if ($Yes -and $script:SmartResult) {
+                $ids = @($script:SmartResult.Sugestoes | Where-Object { $_.Recomendada } | ForEach-Object Id)
+                if ($ids.Count -gt 0) {
+                    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+                    $htmlFile = Join-Path $logPath "WTS_Relatorio_$stamp.html"
+                    $backupFileNew = Join-Path $backupDir "Backup_$stamp.json"
+                    Reset-RunState
+                    Run-SmartApply -Ids $ids
+                }
+            }
+        }
         'Simular'     { Run-Optimization -Simulate $true }
         'Otimizar'    { Run-Optimization -Simulate $false }
         'HeapSimular' { Run-Heap -Simulate $true }

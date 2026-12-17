@@ -1074,7 +1074,8 @@ function Build-PageDashboard {
 
     $s = New-Section 'Acoes rapidas' 'O diagnostico e a simulacao nao alteram nada. O relatorio HTML abre pelo botao "Abrir relatorio" no rodape.'
     $row = New-Row
-    [void]$row.Children.Add((New-ActionButton 'Diagnostico completo' 'diag_full' 'Primary'))
+    [void]$row.Children.Add((New-PlainButton 'Analise inteligente' { Show-Page 'smart'; Invoke-ActionKey 'smart_run' } 'Primary'))
+    [void]$row.Children.Add((New-ActionButton 'Diagnostico completo' 'diag_full'))
     [void]$row.Children.Add((New-ActionButton 'Simular otimizacao (perfil Padrao)' 'opt_sim_padrao'))
     [void]$row.Children.Add((New-ActionButton 'E seguro reiniciar?' 'boot_risk'))
     [void]$row.Children.Add((New-ActionButton 'Gerar pacote para suporte' 'support'))
@@ -2059,12 +2060,197 @@ function Start-UpdateCheck {
 # ------------------------------------------------------------------------------
 # Acoes (o que cada botao executa)
 # ------------------------------------------------------------------------------
+# ---------- ANALISE INTELIGENTE ----------
+$SmartLastFile = Join-Path $LogRoot 'WTS_Analise\UltimaAnalise.json'
+$script:SmartChecks = New-Object System.Collections.ArrayList
+$script:SmartData = $null
+$SmartSevColor = @{ Critico = $Pal.Crit; Alto = $Pal.Warn; Medio = $Pal.Info; Baixo = $Pal.TextFaint }
+$SmartRiskColor = @{ 'Seguro' = $Pal.Ok; 'Moderado' = $Pal.Warn; 'Janela de manutencao' = $Pal.Crit }
+
+function Build-PageSmart {
+    $root = New-Object System.Windows.Controls.StackPanel
+    $s = New-Section 'Analise inteligente' 'Examina o servidor com tudo o que a suite sabe verificar, simula cada otimizacao e mostra o que esta errado, por que importa e como corrigir. A analise nao altera nada: so o que voce marcar e aplicado, com backup para desfazer.'
+    $row = New-Row
+    [void]$row.Children.Add((New-ActionButton 'Analisar o servidor' 'smart_run' 'Primary' 'Somente leitura. Leva de 1 a 3 minutos.'))
+    $script:SmartWU = New-Check 'Incluir Windows Update (mais lento)' $false 'Consulta atualizacoes pendentes; pode levar varios minutos'
+    $script:SmartWU.Margin = '8,8,0,0'
+    [void]$row.Children.Add($script:SmartWU)
+    [void]$s.Panel.Children.Add($row)
+    $sum = New-Object System.Windows.Controls.StackPanel
+    $sum.Orientation = 'Horizontal'; $sum.Margin = '0,8,0,4'
+    $script:SmartScore = New-TB '--' 40 $Pal.TextStrong -Bold -Margin '0,0,18,0'
+    [void]$sum.Children.Add($script:SmartScore)
+    $script:SmartSummary = New-TB 'Ainda sem analise. Clique em "Analisar o servidor".' 13 $Pal.Text -Margin '0,8,0,0'
+    $script:SmartSummary.MaxWidth = 900
+    [void]$sum.Children.Add($script:SmartSummary)
+    [void]$s.Panel.Children.Add($sum)
+    [void]$s.Panel.Children.Add((New-Hint 'Pontuacao de 0 a 100: parte de 100 e desconta por sugestao em aberto (critico 15, alto 8, medio 4, baixo 1). Ajustes de reboot ou logon contam como resolvidos assim que gravados.'))
+    [void]$root.Children.Add($s.Border)
+
+    $s2 = New-Section 'Sugestoes' 'As recomendadas ja vem marcadas: sao seguras com usuarios conectados. Itens Moderado ou Janela de manutencao ficam desmarcados para voce decidir. Itens manuais mostram onde resolver.'
+    $bar = New-Row
+    [void]$bar.Children.Add((New-PlainButton 'Marcar recomendadas' { Set-SmartChecks 'rec' }))
+    [void]$bar.Children.Add((New-PlainButton 'Marcar todas' { Set-SmartChecks 'all' }))
+    [void]$bar.Children.Add((New-PlainButton 'Desmarcar todas' { Set-SmartChecks 'none' }))
+    [void]$bar.Children.Add((New-ActionButton 'Aplicar selecionadas' 'smart_apply' 'Primary' 'Aplica com backup (Rollback na pagina Ferramentas). Nada reinicia servidor, rede, TermService ou Spooler.'))
+    [void]$s2.Panel.Children.Add($bar)
+    $script:SmartSelInfo = New-TB '' 12 $Pal.TextDim -Margin '0,0,0,8'
+    [void]$s2.Panel.Children.Add($script:SmartSelInfo)
+    $script:SmartList = New-Object System.Windows.Controls.StackPanel
+    [void]$s2.Panel.Children.Add($script:SmartList)
+    [void]$root.Children.Add($s2.Border)
+    return $root
+}
+
+function Set-SmartChecks {
+    param([string]$Mode)
+    foreach ($c in $script:SmartChecks) {
+        $f = $c.Tag
+        $c.IsChecked = switch ($Mode) { 'rec' { [bool]$f.Recomendada } 'all' { $true } default { $false } }
+    }
+    Update-SmartSelInfo
+}
+
+function Update-SmartSelInfo {
+    if (-not $script:SmartSelInfo) { return }
+    $sel = @($script:SmartChecks | Where-Object { $_.IsChecked })
+    $risky = @($sel | Where-Object { $_.Tag.Risco -ne 'Seguro' })
+    $script:SmartSelInfo.Text = ("{0} de {1} correcao(oes) automatica(s) marcada(s){2}" -f $sel.Count, $script:SmartChecks.Count, $(if ($risky.Count) { ", $($risky.Count) com risco moderado ou que pede janela de manutencao" } else { '' }))
+}
+
+function New-SmartPill {
+    param([string]$Text, [string]$Color)
+    $b = New-Object System.Windows.Controls.Border
+    $b.CornerRadius = '9'; $b.Padding = '8,1,8,2'; $b.Margin = '0,0,8,0'; $b.VerticalAlignment = 'Center'
+    $b.BorderBrush = Get-Brush $Color; $b.BorderThickness = '1'
+    $b.Child = New-TB $Text 11 $Color -Bold
+    return $b
+}
+
+function New-SmartCard {
+    param($F)
+    $sevCol = $SmartSevColor[[string]$F.Severidade]; if (-not $sevCol) { $sevCol = $Pal.TextDim }
+    $card = New-Object System.Windows.Controls.Border
+    $card.Background = Get-Brush $Pal.Bg; $card.BorderBrush = Get-Brush $Pal.BorderSoft; $card.BorderThickness = '4,1,1,1'
+    $card.BorderBrush = Get-Brush $sevCol
+    $card.CornerRadius = '8'; $card.Padding = '14,10,14,8'; $card.Margin = '0,0,0,10'
+    $dock = New-Object System.Windows.Controls.DockPanel
+    $card.Child = $dock
+
+    $left = New-Object System.Windows.Controls.StackPanel
+    $left.Width = 34; $left.Margin = '0,2,6,0'
+    [System.Windows.Controls.DockPanel]::SetDock($left, 'Left')
+    if ($F.Automatica) {
+        $cb = New-Object System.Windows.Controls.CheckBox
+        $cb.IsChecked = [bool]$F.Recomendada; $cb.Tag = $F
+        $cb.ToolTip = 'Marque para aplicar esta correcao'
+        $cb.Add_Click({ Update-SmartSelInfo })
+        [void]$script:SmartChecks.Add($cb)
+        [void]$left.Children.Add($cb)
+    } else {
+        [void]$left.Children.Add((New-TB 'M' 13 $Pal.TextFaint -Bold -Margin '4,1,0,0'))
+    }
+    [void]$dock.Children.Add($left)
+
+    $body = New-Object System.Windows.Controls.StackPanel
+    $hd = New-Object System.Windows.Controls.WrapPanel
+    $sevTxt = ([string]$F.Severidade).ToUpper()
+    [void]$hd.Children.Add((New-SmartPill $sevTxt $sevCol))
+    [void]$hd.Children.Add((New-TB ([string]$F.Titulo) 14 $Pal.TextStrong -Bold -Margin '0,0,10,0'))
+    [void]$hd.Children.Add((New-TB ([string]$F.Categoria) 11.5 $Pal.TextFaint -Margin '0,3,0,0'))
+    if ($F.Recomendada) { [void]$hd.Children.Add((New-TB '   recomendada' 11.5 $Pal.Ok -Margin '0,3,0,0')) }
+    [void]$body.Children.Add($hd)
+    [void]$body.Children.Add((New-TB ([string]$F.Problema) 13 $Pal.Text -Margin '0,6,0,0'))
+    if ($F.PorQue) { [void]$body.Children.Add((New-TB ([string]$F.PorQue) 12 $Pal.TextDim -Margin '0,3,0,0')) }
+    $fix = New-TB '' 12.5 $Pal.Text -Margin '0,6,0,0'
+    $r1 = New-Object System.Windows.Documents.Run('Correcao: '); $r1.FontWeight = [System.Windows.FontWeights]::SemiBold; $r1.Foreground = Get-Brush $Pal.Accent
+    [void]$fix.Inlines.Add($r1); [void]$fix.Inlines.Add((New-Object System.Windows.Documents.Run([string]$F.Correcao)))
+    [void]$body.Children.Add($fix)
+
+    $meta = New-Object System.Windows.Controls.WrapPanel
+    $meta.Margin = '0,6,0,0'
+    if ($F.Automatica) {
+        $rc = $SmartRiskColor[[string]$F.Risco]; if (-not $rc) { $rc = $Pal.TextDim }
+        [void]$meta.Children.Add((New-SmartPill ("Risco: {0}" -f $F.Risco) $rc))
+        [void]$meta.Children.Add((New-TB ("Vale: {0}" -f $F.Quando) 11.5 $Pal.TextDim -Margin '0,2,14,0'))
+        [void]$meta.Children.Add((New-TB ("Usuarios: {0}" -f $F.Usuarios) 11.5 $Pal.TextDim -Margin '0,2,0,0'))
+        if ($F.Digitar) { [void]$meta.Children.Add((New-TB ("   pede confirmacao digitada ({0})" -f $F.Digitar) 11.5 $Pal.Warn -Margin '0,2,0,0')) }
+    } else {
+        [void]$meta.Children.Add((New-SmartPill 'Manual' $Pal.TextDim))
+        if ($F.Pagina -and $NavItems.Contains([string]$F.Pagina)) {
+            $go = New-PlainButton ("Abrir: {0}" -f $NavItems[[string]$F.Pagina][1]) { param($sd, $e) Show-Page ([string]$sd.Tag) }
+            $go.Tag = [string]$F.Pagina; $go.MinHeight = 26; $go.Margin = '0,0,8,0'; $go.FontSize = 11.5
+            [void]$meta.Children.Add($go)
+        }
+    }
+    $det = @($F.Detalhes | Where-Object { $_ })
+    if ($det.Count -gt 0) {
+        $dt = New-TB (($det | Select-Object -First 40) -join "`n") 11.5 $Pal.TextDim -Margin '0,6,0,2'
+        $dt.FontFamily = 'Consolas'; $dt.Visibility = 'Collapsed'
+        $tg = New-PlainButton ("Ver detalhes ({0})" -f $det.Count) { param($sd, $e) $x = $sd.Tag; $x.Visibility = $(if ($x.Visibility -eq 'Visible') { 'Collapsed' } else { 'Visible' }) }
+        $tg.Tag = $dt; $tg.MinHeight = 26; $tg.Margin = '0,0,8,0'; $tg.FontSize = 11.5
+        [void]$meta.Children.Add($tg)
+        [void]$body.Children.Add($meta)
+        [void]$body.Children.Add($dt)
+    } else { [void]$body.Children.Add($meta) }
+    [void]$dock.Children.Add($body)
+    return $card
+}
+
+function Update-SmartView {
+    param($Result, [string]$Origin = '')
+    if (-not $script:SmartList) { return }
+    if (-not $Result) { return }
+    $script:SmartData = $Result
+    $script:SmartChecks.Clear()
+    $script:SmartList.Children.Clear()
+    $sug = @($Result.Sugestoes | Where-Object { $_ })
+    $col = switch ([string]$Result.Faixa) { 'Excelente' { $Pal.Ok } 'Bom' { $Pal.Ok } 'Atencao' { $Pal.Warn } default { $Pal.Crit } }
+    $script:SmartScore.Text = "$($Result.Pontuacao)"; $script:SmartScore.Foreground = Get-Brush $col
+    $when = try { ([datetime]$Result.Data).ToString('dd/MM/yyyy HH:mm') } catch { "$($Result.Data)" }
+    $cnt = @{}; foreach ($k in 'Critico', 'Alto', 'Medio', 'Baixo') { $cnt[$k] = @($sug | Where-Object { $_.Severidade -eq $k }).Count }
+    $auto = @($sug | Where-Object { $_.Automatica }).Count
+    $script:SmartSummary.Text = ("{0}  |  analise de {1}{2}`n{3} sugestao(oes): {4} critica(s), {5} alta(s), {6} media(s), {7} baixa(s). {8} com correcao automatica, {9} manual(is).`n{10}, {11} sessao(oes), {12} GB de RAM. Nota de saude: {13}." -f `
+        $Result.Faixa, $when, $(if ($Origin) { " ($Origin)" } else { '' }), $sug.Count, $cnt.Critico, $cnt.Alto, $cnt.Medio, $cnt.Baixo, $auto, ($sug.Count - $auto), $Result.Plataforma, $Result.Sessoes, $Result.RamGB, $Result.NotaSaude)
+    if ($sug.Count -eq 0) {
+        [void]$script:SmartList.Children.Add((New-TB 'Nenhum problema encontrado. O servidor ja esta otimizado.' 14 $Pal.Ok -Margin '0,4,0,8'))
+    } else {
+        foreach ($f in $sug) { [void]$script:SmartList.Children.Add((New-SmartCard $f)) }
+    }
+    Update-SmartSelInfo
+}
+
+function Load-SmartLast {
+    if (-not (Test-Path -LiteralPath $SmartLastFile)) { return }
+    try { Update-SmartView (Get-Content -LiteralPath $SmartLastFile -Raw -Encoding UTF8 | ConvertFrom-Json) 'ultima salva' } catch { }
+}
+
+function Get-SmartApplyRequest {
+    $sel = @($script:SmartChecks | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag })
+    if ($sel.Count -eq 0) { Show-Msg 'Marque ao menos uma sugestao com correcao automatica.' 'Warning'; return $null }
+    $lines = @($sel | ForEach-Object { " - {0}  [{1}; vale: {2}]" -f $_.Titulo, $_.Risco, $_.Quando })
+    $risky = @($sel | Where-Object { $_.Risco -ne 'Seguro' })
+    $txt = "Aplicar $($sel.Count) correcao(oes)?`n`n" + (($lines | Select-Object -First 20) -join "`n")
+    if ($lines.Count -gt 20) { $txt += "`n ... e mais $($lines.Count - 20)" }
+    if ($risky.Count) { $txt += "`n`nAtencao, $($risky.Count) item(ns) nao sao 100% sem efeito:`n" + (($risky | ForEach-Object { " - $($_.Titulo): $($_.Usuarios)" }) -join "`n") }
+    $txt += "`n`nTudo com backup (Rollback em Ferramentas). Nada reinicia servidor, rede, TermService ou Spooler."
+    if (-not (Ask-YesNo $txt)) { return $null }
+    $typed = @()
+    foreach ($w in @($sel | Where-Object { $_.Digitar } | ForEach-Object { [string]$_.Digitar } | Sort-Object -Unique)) {
+        $who = ($sel | Where-Object { $_.Digitar -eq $w } | ForEach-Object Titulo) -join ', '
+        if (Ask-Typed $w "$who pode afetar usuarios conectados.") { $typed += $w } else { Add-LogLine "  '$who' nao sera aplicado (confirmacao digitada nao feita)." 'Yellow' }
+    }
+    return @{ Vars = @{ GuiSmartIds = [string[]]@($sel | ForEach-Object { [string]$_.Id }) }; Answers = (@($true) * 60); Typed = $typed }
+}
+
 function Get-DiagVars {
     if (-not $script:DiagWU) { return @{ Aud_WindowsUpdate = $true; Run_DiskSpd = $false } }
     return @{ Aud_WindowsUpdate = [bool]$script:DiagWU.IsChecked; Run_DiskSpd = [bool]$script:DiagDS.IsChecked }
 }
 
 $Actions = @{
+    smart_run       = @{ T = 'Analise inteligente'; Raw = $true; B = 'Run-SmartAnalysis -WindowsUpdate:$GuiSmartWU'; Pre = { @{ Vars = @{ GuiSmartWU = [bool]($script:SmartWU -and $script:SmartWU.IsChecked) } } }; After = { Update-SmartView $sync.Extra; Update-ScoreView } }
+    smart_apply     = @{ T = 'Aplicar sugestoes da analise'; Raw = $true; B = 'Run-SmartApply -Ids $GuiSmartIds'; Pre = { Get-SmartApplyRequest }; After = { Update-SmartView $sync.Extra 'reanalise apos aplicar'; if ($script:BkList) { Load-Backups } } }
     diag_full       = @{ T = 'Diagnostico completo'; Raw = $true; B = 'Run-Diagnostics'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView } }
     client_report   = @{ T = 'Relatorio para o cliente'; Raw = $true; B = 'Run-ClientReport'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView; if ($sync.LastHtml -and (Test-Path -LiteralPath $sync.LastHtml)) { Start-Process $sync.LastHtml } } }
     diag_oracle     = @{ T = 'Oracle e WinThor'; B = '$script:DryRun = $true; Invoke-Module ''Oracle e WinThor'' $true { Diag-OracleWinThor }' }
@@ -2209,7 +2395,7 @@ function Invoke-ActionKey {
             if ($r.Answers) { $answers = @($r.Answers) }
             if ($r.Typed) { $typed = @($r.Typed) }
         }
-        if ($a.Raw -and $Key -notmatch '^(diag_full|opt_|heap_|client_report)') {
+        if ($a.Raw -and $Key -notmatch '^(diag_full|opt_|heap_|client_report|smart_)') {
             $body = "`$script:RunTitle = '$($a.T)'; Show-Banner `$script:RunTitle; $($a.B); Show-FinalSummary"
             Start-SuiteTask -Title $a.T -Body $body -Answers $answers -Typed $typed -Vars $vars -After $a.After -Raw
         } elseif ($a.Raw) {
@@ -2228,6 +2414,7 @@ function Invoke-ActionKey {
 # Grupo, titulo, icone (Segoe MDL2), descricao exibida no cabecalho e construtor da pagina
 $NavItems = [ordered]@{
     dash     = @('VISAO GERAL', 'Painel', 0xE80F, 'Situacao do servidor em tempo real e acoes rapidas.', { Build-PageDashboard })
+    smart    = @('VISAO GERAL', 'Analise inteligente', 0xE82F, 'Encontra o que esta errado, explica e aplica as correcoes que voce aceitar.', { Build-PageSmart })
     health   = @('VISAO GERAL', 'Saude e historico', 0xE9D2, 'Nota de saude, tendencia dos indicadores e relatorio para o cliente.', { Build-PageHealth })
     sess     = @('VISAO GERAL', 'Sessoes e processos', 0xE716, 'Consumo por usuario, mensagens e acoes sobre sessoes RDP.', { Build-PageSessions })
     opt      = @('OTIMIZACAO', 'Otimizacao', 0xE945, 'Perfis Leve / Padrao / Maximo com simulacao, backup e rollback.', { Build-PageOptimize })
@@ -2253,6 +2440,7 @@ function Show-Page {
         if ($Key -eq 'tools') { Load-Backups }
         if ($Key -eq 'health') { if (-not $script:CfgCache) { [void](Load-ConfigGui) }; Update-ScoreView; Refresh-Trends }
         if ($Key -eq 'dash') { Update-Dashboard }
+        if ($Key -eq 'smart') { Load-SmartLast }
     }
     $UI.PageHost.Content = $Pages[$Key]
     $UI.PageHost.ScrollToTop()

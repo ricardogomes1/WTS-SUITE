@@ -1,4 +1,4 @@
-﻿# Mais Dados | WTS Suite 11.9: resumo
+﻿# Mais Dados | WTS Suite 12.0: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -47,6 +47,25 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
 | Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
 | Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Análise inteligente (12.0)
+
+Nova página **Análise inteligente** (logo abaixo do Painel, e botão no Painel). Ela usa tudo o que a suíte já sabe verificar e corrigir:
+
+1. **Analisa** (somente leitura, 1 a 3 minutos): roda as auditorias, **simula** cada módulo de otimização e verifica problemas conhecidos (StorSvc com vazamento, resíduos do V7, RSS desligado, serviços que o V7 desativou, hora fora do domínio, fila de impressão travada, sessões desconectadas sem limite, redirecionamentos bloqueados, exclusões do Defender, disco, memória, reboot pendente, perfis antigos).
+2. **Mostra cada problema como uma sugestão**: o que está errado (com os números do servidor), por que importa, o que será feito, o risco (Seguro, Moderado ou Janela de manutenção), quando vale (imediato, logon, reboot) e se afeta quem está conectado. "Ver detalhes" lista cada valor que muda (antes → depois).
+3. **Aplica só o que você marcar.** As recomendadas (seguras com usuários conectados) já vêm marcadas. Itens Moderado ou Janela de manutenção ficam desmarcados. O que é decisão sua ou fica fora da suíte aparece como **Manual**, com botão para a página certa.
+4. Depois de aplicar, **reanalisa** e mostra a pontuação antes → depois.
+
+As regras levam em conta a RAM, o número de usuários, RDS ou TSplus e o WinThor aberto. Exemplos: o RSS só é aplicado sem ninguém conectado; o StorSvc com processo compartilhado e usuários pede a palavra ISOLAR; o pagefile só é sugerido com memória comprometida alta; o limite de sessões desconectadas (8 h) e as exclusões do Defender nunca vêm marcados.
+
+- **Pontuação (0 a 100):** parte de 100 e desconta por sugestão em aberto (crítico 15, alto 8, médio 4, baixo 1). Ajustes de reboot ou logon contam como resolvidos assim que gravados. A nota de saúde continua existindo e aparece junto.
+- **Backup e rollback:** tudo que é aplicado entra em um único backup (`C:\Logs\WTS_Backup`), desfeito pela página Ferramentas > Rollback.
+- **Arquivos:** cada análise fica em `C:\Logs\WTS_Analise` (JSON). A página abre mostrando a última análise salva.
+- **Console:** opção 22 do menu (lista numerada; `R` aplica as recomendadas ou digite os números).
+- **Linha de comando:** `WTS_Suite.ps1 -Acao Analisar` (só analisa e gera o HTML) e `-Acao Analisar -Yes` (aplica só as recomendadas). `-ComWindowsUpdate` inclui atualizações pendentes.
+- É um motor de regras local, sem internet nem IA externa: funciona em servidor isolado e nada sai da máquina.
+- Versão estável anterior guardada no GitHub, na branch `versao-11.9.2`.
 
 ## Visual profissional e revisão (11.9)
 
@@ -185,6 +204,7 @@ Fica em `C:\ProgramData\WTS_Suite\WTS_Suite.config.json` e pode ser editada pela
 | 19 | Antivírus: exclusões sugeridas | Só no Defender, com confirmação |
 | 20 | Verificar atualização da suíte | Só com confirmação |
 | 21 | Gerenciador de sessões (abre a janela em outro processo) | Só com confirmação digitada |
+| 22 | Análise inteligente: problemas, sugestões e aplicação do que você aceitar | Só o que você escolher, com backup |
 
 ## O que a otimização altera (perfil Padrão)
 
@@ -236,4 +256,4 @@ Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIO
 
 ## Validação
 
-Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 11.9), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. **Antes de usar em produção, abra a interface em um servidor, rode Diagnóstico completo e Otimização > Simular**, e me mande o log ou um print se algo der erro.
+Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup e reanálise). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.
