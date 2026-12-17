@@ -275,7 +275,7 @@ function Get-SessionData {
 function HexColor { param([string]$h) return [System.Drawing.ColorTranslator]::FromHtml($h) }
 function Pad { param([int]$l, [int]$t, [int]$r, [int]$b) return (New-Object System.Windows.Forms.Padding($l, $t, $r, $b)) }
 $BrandName = 'Mais Dados'
-$T = @{
+$Pal = @{
     Bg = HexColor '#0B1220'; Panel = HexColor '#111A2E'; Panel2 = HexColor '#152039'; Header = HexColor '#08101E'
     Border = HexColor '#24324F'; BorderSoft = HexColor '#1B2741'; Text = HexColor '#D5DEEC'; Strong = HexColor '#F3F6FB'; Dim = HexColor '#8D9BB5'; Faint = HexColor '#5E6D89'
     Accent = HexColor '#2F8CFF'; AccentHover = HexColor '#4C9DFF'; Accent2 = HexColor '#16B8A6'; AccentSoft = HexColor '#132A4F'
@@ -292,28 +292,28 @@ function New-Btn {
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $Text; $b.Width = $W; $b.Height = 32; $b.Margin = (Pad 0 0 6 0)
     $b.FlatStyle = 'Flat'; $b.Font = $FontBold
-    $b.BackColor = if ($Color) { $Color } else { $T.Btn }; $b.ForeColor = [System.Drawing.Color]::White
-    $b.FlatAppearance.BorderColor = if ($Color) { $Color } else { $T.Border }
-    $b.FlatAppearance.MouseOverBackColor = if ($Hover) { $Hover } elseif ($Color) { $Color } else { $T.BtnHover }
-    $b.FlatAppearance.MouseDownBackColor = $T.Panel2
+    $b.BackColor = if ($Color) { $Color } else { $Pal.Btn }; $b.ForeColor = [System.Drawing.Color]::White
+    $b.FlatAppearance.BorderColor = if ($Color) { $Color } else { $Pal.Border }
+    $b.FlatAppearance.MouseOverBackColor = if ($Hover) { $Hover } elseif ($Color) { $Color } else { $Pal.BtnHover }
+    $b.FlatAppearance.MouseDownBackColor = $Pal.Panel2
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     return $b
 }
 
 function Set-GridTheme {
     param($g)
-    $g.BackgroundColor = $T.Bg; $g.GridColor = $T.BorderSoft; $g.BorderStyle = 'None'
+    $g.BackgroundColor = $Pal.Bg; $g.GridColor = $Pal.BorderSoft; $g.BorderStyle = 'None'
     $g.CellBorderStyle = 'SingleHorizontal'
     $g.EnableHeadersVisualStyles = $false
-    $g.ColumnHeadersDefaultCellStyle.BackColor = $T.Panel2
-    $g.ColumnHeadersDefaultCellStyle.ForeColor = $T.Dim
-    $g.ColumnHeadersDefaultCellStyle.SelectionBackColor = $T.Panel2
+    $g.ColumnHeadersDefaultCellStyle.BackColor = $Pal.Panel2
+    $g.ColumnHeadersDefaultCellStyle.ForeColor = $Pal.Dim
+    $g.ColumnHeadersDefaultCellStyle.SelectionBackColor = $Pal.Panel2
     $g.ColumnHeadersDefaultCellStyle.Font = $FontHead
     $g.ColumnHeadersDefaultCellStyle.Padding = (Pad 6 0 6 0)
     $g.ColumnHeadersBorderStyle = 'None'
     $g.ColumnHeadersHeightSizeMode = 'DisableResizing'; $g.ColumnHeadersHeight = 36
     $g.RowTemplate.Height = 30
-    $g.DefaultCellStyle.BackColor = $T.Panel; $g.DefaultCellStyle.ForeColor = $T.Text
+    $g.DefaultCellStyle.BackColor = $Pal.Panel; $g.DefaultCellStyle.ForeColor = $Pal.Text
     $g.DefaultCellStyle.SelectionBackColor = HexColor '#1D63D6'; $g.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
     $g.DefaultCellStyle.Font = $FontUi
     $g.DefaultCellStyle.Padding = (Pad 6 0 6 0)
@@ -328,7 +328,7 @@ function New-BrandHeader {
     # Faixa superior com a marca "mais dados" desenhada (sem arquivo de imagem) e o nome do servidor
     param([string]$Subtitle)
     $h = New-Object System.Windows.Forms.Panel
-    $h.Dock = 'Top'; $h.Height = 60; $h.BackColor = $T.Header
+    $h.Dock = 'Top'; $h.Height = 60; $h.BackColor = $Pal.Header; $h.Tag = $Subtitle
     $h.Add_Paint({
         param($s, $e)
         $gr = $e.Graphics
@@ -340,7 +340,7 @@ function New-BrandHeader {
         $path.AddArc($x, $y, $r * 2, $r * 2, 180, 90); $path.AddArc($x + $sz - $r * 2, $y, $r * 2, $r * 2, 270, 90)
         $path.AddArc($x + $sz - $r * 2, $y + $sz - $r * 2, $r * 2, $r * 2, 0, 90); $path.AddArc($x, $y + $sz - $r * 2, $r * 2, $r * 2, 90, 90)
         $path.CloseFigure()
-        $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $T.Accent, $T.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
+        $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $Pal.Accent, $Pal.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
         $gr.FillPath($lg, $path)
         $u = $sz / 40.0
         $wb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 255, 255, 255))
@@ -351,19 +351,19 @@ function New-BrandHeader {
         $f2 = New-Object System.Drawing.Font('Segoe UI Light', 15)
         $tx = $x + $sz + 10
         $w1 = $gr.MeasureString('mais', $f1).Width
-        $gr.DrawString('mais', $f1, (New-Object System.Drawing.SolidBrush($T.Strong)), [float]$tx, [float]15)
-        $gr.DrawString('dados', $f2, (New-Object System.Drawing.SolidBrush($T.Accent)), [float]($tx + $w1 - 6), [float]15)
+        $gr.DrawString('mais', $f1, (New-Object System.Drawing.SolidBrush($Pal.Strong)), [float]$tx, [float]15)
+        $gr.DrawString('dados', $f2, (New-Object System.Drawing.SolidBrush($Pal.Accent)), [float]($tx + $w1 - 6), [float]15)
         $sep = $tx + $w1 + $gr.MeasureString('dados', $f2).Width + 6
-        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($T.Border)), [float]$sep, [float]18, [float]1, [float]24)
+        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($Pal.Border)), [float]$sep, [float]18, [float]1, [float]24)
         $f3 = New-Object System.Drawing.Font('Segoe UI Semibold', 11)
-        $gr.DrawString($Subtitle, $f3, (New-Object System.Drawing.SolidBrush($T.Text)), [float]($sep + 12), [float]19)
+        $gr.DrawString([string]$s.Tag, $f3, (New-Object System.Drawing.SolidBrush($Pal.Text)), [float]($sep + 12), [float]19)
         $f4 = New-Object System.Drawing.Font('Segoe UI', 9)
         $right = "Servidor  $env:COMPUTERNAME"
         $rw = $gr.MeasureString($right, $f4).Width
-        $gr.DrawString($right, $f4, (New-Object System.Drawing.SolidBrush($T.Dim)), [float]($s.Width - $rw - 18), [float]22)
-        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($T.BorderSoft)), 0, $s.Height - 1, $s.Width, 1)
+        $gr.DrawString($right, $f4, (New-Object System.Drawing.SolidBrush($Pal.Dim)), [float]($s.Width - $rw - 18), [float]22)
+        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($Pal.BorderSoft)), 0, $s.Height - 1, $s.Width, 1)
         foreach ($o in @($lg, $wb, $f1, $f2, $f3, $f4, $path)) { try { $o.Dispose() } catch { } }
-    }.GetNewClosure())
+    })
     $h.Add_Resize({ param($s, $e) $s.Invalidate() })
     return $h
 }
@@ -385,15 +385,15 @@ function Show-ProcessesWindow {
     $f = New-Object System.Windows.Forms.Form
     $f.Text = "Processos - sessao $SessionId ($UserName)"
     $f.Size = New-Object System.Drawing.Size(900, 560); $f.StartPosition = 'CenterParent'
-    $f.BackColor = $T.Bg; $f.ForeColor = $T.Text; $f.Font = $FontUi
+    $f.BackColor = $Pal.Bg; $f.ForeColor = $Pal.Text; $f.Font = $FontUi
     if ($script:Form.Icon) { $f.Icon = $script:Form.Icon }
 
     $top = New-Object System.Windows.Forms.FlowLayoutPanel
-    $top.Dock = 'Top'; $top.Height = 50; $top.Padding = (Pad 12 9 12 0); $top.BackColor = $T.Panel
+    $top.Dock = 'Top'; $top.Height = 50; $top.Padding = (Pad 12 9 12 0); $top.BackColor = $Pal.Panel
     $btnRef = New-Btn 'Atualizar' 96
-    $btnKill = New-Btn 'Encerrar processo' 150 $T.Red $T.RedHover
+    $btnKill = New-Btn 'Encerrar processo' 150 $Pal.Red $Pal.RedHover
     $lbl = New-Object System.Windows.Forms.Label
-    $lbl.AutoSize = $true; $lbl.ForeColor = $T.Dim; $lbl.Margin = (Pad 10 8 0 0)
+    $lbl.AutoSize = $true; $lbl.ForeColor = $Pal.Dim; $lbl.Margin = (Pad 10 8 0 0)
     $lbl.Text = 'Processos do sistema e da sessao ficam bloqueados. Encerrar pede ENCERRAR.'
     $top.Controls.AddRange(@($btnRef, $btnKill, $lbl))
 
@@ -445,12 +445,12 @@ function Show-ProcessesWindow {
 $script:Form = New-Object System.Windows.Forms.Form
 $Form.Text = "$BrandName  |  WTS Suite - Gerenciador de sessoes  ($env:COMPUTERNAME)"
 $Form.Size = New-Object System.Drawing.Size(1240, 720); $Form.MinimumSize = New-Object System.Drawing.Size(980, 460)
-$Form.StartPosition = 'CenterScreen'; $Form.BackColor = $T.Bg; $Form.ForeColor = $T.Text; $Form.Font = $FontUi
+$Form.StartPosition = 'CenterScreen'; $Form.BackColor = $Pal.Bg; $Form.ForeColor = $Pal.Text; $Form.Font = $FontUi
 try {
     # Icone da janela com a marca (gerado em memoria, sem arquivo .ico)
     $bmp = New-Object System.Drawing.Bitmap(32, 32)
     $gi = [System.Drawing.Graphics]::FromImage($bmp); $gi.SmoothingMode = 'AntiAlias'
-    $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 32, 32)), $T.Accent, $T.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
+    $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 32, 32)), $Pal.Accent, $Pal.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
     $gi.FillRectangle($lg, 0, 0, 32, 32)
     foreach ($bar in @(@(7, 8), @(13, 13), @(19, 18))) { $gi.FillRectangle([System.Drawing.Brushes]::White, $bar[0], 25 - $bar[1], 4, $bar[1]) }
     $gi.FillRectangle([System.Drawing.Brushes]::White, 24, 4, 2, 9); $gi.FillRectangle([System.Drawing.Brushes]::White, 21, 7, 8, 2)
@@ -460,48 +460,48 @@ try {
 
 # Linha 1: filtros
 $bar1 = New-Object System.Windows.Forms.FlowLayoutPanel
-$bar1.Dock = 'Top'; $bar1.Height = 52; $bar1.Padding = (Pad 12 10 12 0); $bar1.BackColor = $T.Panel; $bar1.WrapContents = $false
-$btnRefresh = New-Btn 'Atualizar' 96 $T.Accent $T.AccentHover
+$bar1.Dock = 'Top'; $bar1.Height = 52; $bar1.Padding = (Pad 12 10 12 0); $bar1.BackColor = $Pal.Panel; $bar1.WrapContents = $false
+$btnRefresh = New-Btn 'Atualizar' 96 $Pal.Accent $Pal.AccentHover
 $chkAuto = New-Object System.Windows.Forms.CheckBox
-$chkAuto.Text = 'Auto (5 s)'; $chkAuto.AutoSize = $true; $chkAuto.Margin = (Pad 8 8 14 0); $chkAuto.ForeColor = $T.Text
+$chkAuto.Text = 'Auto (5 s)'; $chkAuto.AutoSize = $true; $chkAuto.Margin = (Pad 8 8 14 0); $chkAuto.ForeColor = $Pal.Text
 $lblS = New-Object System.Windows.Forms.Label
-$lblS.Text = 'Pesquisar:'; $lblS.AutoSize = $true; $lblS.Margin = (Pad 6 9 6 0); $lblS.ForeColor = $T.Dim
+$lblS.Text = 'Pesquisar:'; $lblS.AutoSize = $true; $lblS.Margin = (Pad 6 9 6 0); $lblS.ForeColor = $Pal.Dim
 $txtSearch = New-Object System.Windows.Forms.TextBox
-$txtSearch.Width = 200; $txtSearch.Margin = (Pad 0 6 14 0); $txtSearch.BackColor = $T.Bg; $txtSearch.ForeColor = $T.Strong; $txtSearch.BorderStyle = 'FixedSingle'
+$txtSearch.Width = 200; $txtSearch.Margin = (Pad 0 6 14 0); $txtSearch.BackColor = $Pal.Bg; $txtSearch.ForeColor = $Pal.Strong; $txtSearch.BorderStyle = 'FixedSingle'
 $chkSys = New-Object System.Windows.Forms.CheckBox
-$chkSys.Text = 'Mostrar sessoes de sistema (0, Listener, console)'; $chkSys.AutoSize = $true; $chkSys.Margin = (Pad 6 8 10 0); $chkSys.ForeColor = $T.Dim
+$chkSys.Text = 'Mostrar sessoes de sistema (0, Listener, console)'; $chkSys.AutoSize = $true; $chkSys.Margin = (Pad 6 8 10 0); $chkSys.ForeColor = $Pal.Dim
 $bar1.Controls.AddRange(@($btnRefresh, $chkAuto, $lblS, $txtSearch, $chkSys))
 
 # Linha 2: acoes
 $bar2 = New-Object System.Windows.Forms.FlowLayoutPanel
-$bar2.Dock = 'Top'; $bar2.Height = 52; $bar2.Padding = (Pad 12 10 12 0); $bar2.BackColor = $T.Bg; $bar2.WrapContents = $false
+$bar2.Dock = 'Top'; $bar2.Height = 52; $bar2.Padding = (Pad 12 10 12 0); $bar2.BackColor = $Pal.Bg; $bar2.WrapContents = $false
 $btnProc = New-Btn 'Ver processos' 116
 $btnMsg = New-Btn 'Mensagem' 96
 $btnMsgAll = New-Btn 'Mensagem p/ todos' 138
 $btnDisc = New-Btn 'Desconectar' 106
-$btnLogoff = New-Btn 'Logoff selecao' 120 $T.Red $T.RedHover
-$btnLogoffDisc = New-Btn 'Logoff desconectadas' 158 $T.Yellow $T.YellowHover
+$btnLogoff = New-Btn 'Logoff selecao' 120 $Pal.Red $Pal.RedHover
+$btnLogoffDisc = New-Btn 'Logoff desconectadas' 158 $Pal.Yellow $Pal.YellowHover
 $lblMin = New-Object System.Windows.Forms.Label
-$lblMin.Text = 'ha mais de'; $lblMin.AutoSize = $true; $lblMin.Margin = (Pad 4 9 4 0); $lblMin.ForeColor = $T.Dim
+$lblMin.Text = 'ha mais de'; $lblMin.AutoSize = $true; $lblMin.Margin = (Pad 4 9 4 0); $lblMin.ForeColor = $Pal.Dim
 $numMin = New-Object System.Windows.Forms.NumericUpDown
 $numMin.Minimum = 0; $numMin.Maximum = 10080; $numMin.Value = 60; $numMin.Width = 64; $numMin.Margin = (Pad 0 6 4 0)
-$numMin.BackColor = $T.Bg; $numMin.ForeColor = $T.Strong; $numMin.BorderStyle = 'FixedSingle'
+$numMin.BackColor = $Pal.Bg; $numMin.ForeColor = $Pal.Strong; $numMin.BorderStyle = 'FixedSingle'
 $lblMin2 = New-Object System.Windows.Forms.Label
-$lblMin2.Text = 'min'; $lblMin2.AutoSize = $true; $lblMin2.Margin = (Pad 0 9 14 0); $lblMin2.ForeColor = $T.Dim
+$lblMin2.Text = 'min'; $lblMin2.AutoSize = $true; $lblMin2.Margin = (Pad 0 9 14 0); $lblMin2.ForeColor = $Pal.Dim
 $btnReset = New-Btn 'Reset sessao' 112 (HexColor '#7A1E24') (HexColor '#93262D')
 $bar2.Controls.AddRange(@($btnProc, $btnMsg, $btnMsgAll, $btnDisc, $btnLogoff, $btnLogoffDisc, $lblMin, $numMin, $lblMin2, $btnReset))
 
 # Rodape
 $bottom = New-Object System.Windows.Forms.Panel
-$bottom.Dock = 'Bottom'; $bottom.Height = 52; $bottom.BackColor = $T.Header
+$bottom.Dock = 'Bottom'; $bottom.Height = 52; $bottom.BackColor = $Pal.Header
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = 'Pronto'; $lblStatus.Location = New-Object System.Drawing.Point(14, 8); $lblStatus.Size = New-Object System.Drawing.Size(640, 18)
-$lblStatus.Font = $FontBold; $lblStatus.ForeColor = $T.Text
+$lblStatus.Font = $FontBold; $lblStatus.ForeColor = $Pal.Text
 $progress = New-Object System.Windows.Forms.ProgressBar
 $progress.Location = New-Object System.Drawing.Point(660, 10); $progress.Size = New-Object System.Drawing.Size(550, 12); $progress.Visible = $false
 $progress.Anchor = 'Top, Left, Right'
 $lblLegend = New-Object System.Windows.Forms.Label
-$lblLegend.Location = New-Object System.Drawing.Point(14, 29); $lblLegend.Size = New-Object System.Drawing.Size(1200, 18); $lblLegend.ForeColor = $T.Faint
+$lblLegend.Location = New-Object System.Drawing.Point(14, 29); $lblLegend.Size = New-Object System.Drawing.Size(1200, 18); $lblLegend.ForeColor = $Pal.Faint
 $lblLegend.Anchor = 'Top, Left, Right'
 $lblLegend.Text = "Verde = ativa   |   Cinza = desconectada   |   Azul = SUA sessao (protegida)   |   Sessao 0, Listener e console sem usuario nunca sofrem logoff/reset.   Log: $ActionLog"
 $bottom.Controls.AddRange(@($lblStatus, $progress, $lblLegend))
@@ -531,11 +531,11 @@ function Apply-GridColors {
         $id = [int]$row.Cells['ID'].Value
         $code = [int]$row.Cells['StateCode'].Value
         $st = $row.DefaultCellStyle
-        if ($id -eq $script:MySessionId) { $st.BackColor = $T.RowMine; $st.ForeColor = $T.Accent }
-        elseif ($row.Cells['Protegida'].Value) { $st.BackColor = $T.RowSys; $st.ForeColor = $T.Dim }
-        elseif ($code -eq 0) { $st.BackColor = $T.RowActive; $st.ForeColor = $T.Green }
-        elseif ($code -eq 4) { $st.BackColor = $T.RowDisc; $st.ForeColor = $T.Dim }
-        else { $st.BackColor = $T.Panel; $st.ForeColor = $T.Text }
+        if ($id -eq $script:MySessionId) { $st.BackColor = $Pal.RowMine; $st.ForeColor = $Pal.Accent }
+        elseif ($row.Cells['Protegida'].Value) { $st.BackColor = $Pal.RowSys; $st.ForeColor = $Pal.Dim }
+        elseif ($code -eq 0) { $st.BackColor = $Pal.RowActive; $st.ForeColor = $Pal.Green }
+        elseif ($code -eq 4) { $st.BackColor = $Pal.RowDisc; $st.ForeColor = $Pal.Dim }
+        else { $st.BackColor = $Pal.Panel; $st.ForeColor = $Pal.Text }
     }
 }
 

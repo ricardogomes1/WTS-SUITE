@@ -79,7 +79,7 @@ $Theme = [ordered]@{
     DangerText  = '#FFB4B0'
     LogBg       = '#070C17'
 }
-$C = $Theme
+$Pal = $Theme
 $BrandName = 'Mais Dados'
 
 # Icones (fonte Segoe MDL2 Assets, nativa do Windows 10 / Server 2016+). Sem a fonte, os icones sao omitidos.
@@ -620,8 +620,8 @@ function Get-Brush {
     return $BrushCache[$Hex]
 }
 $ColorMap = @{
-    Green = $C.Ok; Yellow = $C.Warn; Red = $C.Crit; Cyan = $C.Info; Magenta = '#C4A1FF'
-    DarkGray = $C.TextFaint; Gray = $C.Text; White = '#FFFFFF'; DarkYellow = '#C99A2E'; DarkCyan = $C.Accent2
+    Green = $Pal.Ok; Yellow = $Pal.Warn; Red = $Pal.Crit; Cyan = $Pal.Info; Magenta = '#C4A1FF'
+    DarkGray = $Pal.TextFaint; Gray = $Pal.Text; White = '#FFFFFF'; DarkYellow = '#C99A2E'; DarkCyan = $Pal.Accent2
 }
 
 # ---------- Marca (logo) ----------
@@ -646,8 +646,8 @@ function New-BrandMark {
     $bg.CornerRadius = New-Object System.Windows.CornerRadius ($Size * 0.24)
     $lg = New-Object System.Windows.Media.LinearGradientBrush
     $lg.StartPoint = New-Object System.Windows.Point(0, 0); $lg.EndPoint = New-Object System.Windows.Point(1, 1)
-    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($C.Accent)), 0)))
-    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($C.Accent2)), 1)))
+    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($Pal.Accent)), 0)))
+    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($Pal.Accent2)), 1)))
     $bg.Background = $lg
     [void]$g.Children.Add($bg)
     $cv = New-Object System.Windows.Controls.Canvas
@@ -691,8 +691,8 @@ function Set-BrandHeader {
     [void]$sp.Children.Add((New-BrandMark 38))
     $tx = New-Object System.Windows.Controls.TextBlock
     $tx.VerticalAlignment = 'Center'; $tx.Margin = '11,0,0,0'; $tx.FontSize = 21
-    $r1 = New-Object System.Windows.Documents.Run('mais'); $r1.FontWeight = [System.Windows.FontWeights]::Bold; $r1.Foreground = Get-Brush $C.TextStrong
-    $r2 = New-Object System.Windows.Documents.Run('dados'); $r2.FontWeight = [System.Windows.FontWeights]::Light; $r2.Foreground = Get-Brush $C.Accent
+    $r1 = New-Object System.Windows.Documents.Run('mais'); $r1.FontWeight = [System.Windows.FontWeights]::Bold; $r1.Foreground = Get-Brush $Pal.TextStrong
+    $r2 = New-Object System.Windows.Documents.Run('dados'); $r2.FontWeight = [System.Windows.FontWeights]::Light; $r2.Foreground = Get-Brush $Pal.Accent
     [void]$tx.Inlines.Add($r1); [void]$tx.Inlines.Add($r2)
     [void]$sp.Children.Add($tx)
     $UI.BrandHost.Content = $sp
@@ -712,7 +712,7 @@ Set-BrandHeader
 Set-WindowIcon
 
 function New-TB {
-    param([string]$Text, [double]$Size = 13, [string]$Color = $C.Text, [switch]$Bold, [string]$Margin = '0')
+    param([string]$Text, [double]$Size = 13, [string]$Color = $Pal.Text, [switch]$Bold, [string]$Margin = '0')
     $t = New-Object System.Windows.Controls.TextBlock
     $t.Text = $Text; $t.FontSize = $Size; $t.Foreground = Get-Brush $Color
     $t.TextWrapping = 'Wrap'; $t.Margin = $Margin
@@ -724,18 +724,18 @@ function New-Section {
     # Cartao de secao: titulo com marcador azul, descricao e area de conteudo
     param([string]$Title, [string]$Desc = '')
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.BorderSoft; $b.BorderThickness = '1'
+    $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.BorderSoft; $b.BorderThickness = '1'
     $b.CornerRadius = '10'; $b.Padding = '22,18,22,12'; $b.Margin = '0,0,0,16'
     $sp = New-Object System.Windows.Controls.StackPanel
     $b.Child = $sp
     $hd = New-Object System.Windows.Controls.StackPanel
     $hd.Orientation = 'Horizontal'
     $mk = New-Object System.Windows.Controls.Border
-    $mk.Width = 3; $mk.Height = 16; $mk.CornerRadius = '2'; $mk.Background = Get-Brush $C.Accent; $mk.Margin = '0,1,10,0'; $mk.VerticalAlignment = 'Center'
+    $mk.Width = 3; $mk.Height = 16; $mk.CornerRadius = '2'; $mk.Background = Get-Brush $Pal.Accent; $mk.Margin = '0,1,10,0'; $mk.VerticalAlignment = 'Center'
     [void]$hd.Children.Add($mk)
-    [void]$hd.Children.Add((New-TB $Title 15.5 $C.TextStrong -Bold))
+    [void]$hd.Children.Add((New-TB $Title 15.5 $Pal.TextStrong -Bold))
     [void]$sp.Children.Add($hd)
-    if ($Desc) { [void]$sp.Children.Add((New-TB $Desc 12.5 $C.TextDim -Margin '13,6,0,14')) } else { [void]$sp.Children.Add((New-TB '' 6)) }
+    if ($Desc) { [void]$sp.Children.Add((New-TB $Desc 12.5 $Pal.TextDim -Margin '13,6,0,14')) } else { [void]$sp.Children.Add((New-TB '' 6)) }
     return @{ Border = $b; Panel = $sp }
 }
 
@@ -745,11 +745,11 @@ function New-Hint {
     $sp = New-Object System.Windows.Controls.DockPanel
     $sp.Margin = $Margin
     if ($HasIconFont) {
-        $ic = New-TB ([string][char]0xE946) 12 $C.TextFaint -Margin '0,1,8,0'
+        $ic = New-TB ([string][char]0xE946) 12 $Pal.TextFaint -Margin '0,1,8,0'
         $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
         [void]$sp.Children.Add($ic)
     }
-    [void]$sp.Children.Add((New-TB $Text 11.5 $C.TextDim))
+    [void]$sp.Children.Add((New-TB $Text 11.5 $Pal.TextDim))
     return $sp
 }
 
@@ -778,7 +778,7 @@ function New-Field {
     param([string]$Label, [string]$Value, [int]$Width = 90)
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Orientation = 'Horizontal'; $sp.Margin = '0,0,22,8'
-    $l = New-TB $Label 13 $C.Text -Margin '0,4,8,0'
+    $l = New-TB $Label 13 $Pal.Text -Margin '0,4,8,0'
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = $Value; $tb.Width = $Width
     [void]$sp.Children.Add($l); [void]$sp.Children.Add($tb)
@@ -811,7 +811,7 @@ function Ask-Typed {
 
 function Add-LogLine {
     param([string]$Text, [string]$Color = 'Gray')
-    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = $C.Text }
+    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = $Pal.Text }
     $p = New-Object System.Windows.Documents.Paragraph
     $p.Margin = '0'
     $r = New-Object System.Windows.Documents.Run($Text)
@@ -886,12 +886,12 @@ function Set-Busy {
     foreach ($b in $script:ActionButtons) { $b.IsEnabled = -not $Busy }
     $UI.BtnCancel.IsEnabled = $Busy
     if ($Busy) {
-        $UI.BusyDot.Fill = Get-Brush $C.Warn
+        $UI.BusyDot.Fill = Get-Brush $Pal.Warn
         $UI.StatusPill.Background = Get-Brush '#2A2210'; $UI.StatusPill.BorderBrush = Get-Brush '#6B5412'
         $UI.TxtTask.Text = "Executando: $Title"
         $UI.Progress.IsIndeterminate = $true
     } else {
-        $UI.BusyDot.Fill = Get-Brush $C.Ok
+        $UI.BusyDot.Fill = Get-Brush $Pal.Ok
         $UI.StatusPill.Background = Get-Brush '#0F2A1E'; $UI.StatusPill.BorderBrush = Get-Brush '#1E5A3C'
         $UI.Progress.IsIndeterminate = $false
     }
@@ -1009,29 +1009,29 @@ function New-Card {
     # Cartao de indicador: faixa de status a esquerda, icone, titulo, valor e detalhe
     param([string]$Key, [string]$Title, [int]$Glyph = 0)
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.BorderSoft; $b.BorderThickness = '1'
+    $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.BorderSoft; $b.BorderThickness = '1'
     $b.CornerRadius = '10'; $b.Margin = '0,0,14,14'; $b.MinHeight = 112
     $g = New-Object System.Windows.Controls.Grid
     $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = '4'
     $c1 = New-Object System.Windows.Controls.ColumnDefinition
     [void]$g.ColumnDefinitions.Add($c0); [void]$g.ColumnDefinitions.Add($c1)
     $bar = New-Object System.Windows.Controls.Border
-    $bar.CornerRadius = '10,0,0,10'; $bar.Background = Get-Brush $C.Border
+    $bar.CornerRadius = '10,0,0,10'; $bar.Background = Get-Brush $Pal.Border
     [void]$g.Children.Add($bar)
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Margin = '16,14,14,12'
     [System.Windows.Controls.Grid]::SetColumn($sp, 1)
     $hd = New-Object System.Windows.Controls.DockPanel
     if ($HasIconFont -and $Glyph) {
-        $ic = New-TB ([string][char]$Glyph) 15 $C.TextFaint
+        $ic = New-TB ([string][char]$Glyph) 15 $Pal.TextFaint
         $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
         [System.Windows.Controls.DockPanel]::SetDock($ic, 'Right')
         [void]$hd.Children.Add($ic)
     }
-    $t = New-TB $Title.ToUpper() 10.5 $C.TextDim -Bold
+    $t = New-TB $Title.ToUpper() 10.5 $Pal.TextDim -Bold
     [void]$hd.Children.Add($t)
-    $v = New-TB '...' 27 $C.TextStrong -Bold -Margin '0,6,0,0'
-    $s = New-TB '' 11.5 $C.TextDim -Margin '0,2,0,0'
+    $v = New-TB '...' 27 $Pal.TextStrong -Bold -Margin '0,6,0,0'
+    $s = New-TB '' 11.5 $Pal.TextDim -Margin '0,2,0,0'
     [void]$sp.Children.Add($hd); [void]$sp.Children.Add($v); [void]$sp.Children.Add($s)
     [void]$g.Children.Add($sp)
     $b.Child = $g
@@ -1044,9 +1044,9 @@ function Set-Card {
     $c = $Cards[$Key]; if (-not $c) { return }
     $c.Value.Text = $Value; $c.Sub.Text = $Sub
     $c.Value.FontSize = $(if ($Value.Length -gt 10) { 19 } else { 27 })
-    $col = switch ($Level) { 'ok' { $C.Ok } 'warn' { $C.Warn } 'crit' { $C.Crit } default { $C.TextStrong } }
+    $col = switch ($Level) { 'ok' { $Pal.Ok } 'warn' { $Pal.Warn } 'crit' { $Pal.Crit } default { $Pal.TextStrong } }
     $c.Value.Foreground = Get-Brush $col
-    $c.Bar.Background = Get-Brush $(switch ($Level) { 'ok' { $C.Ok } 'warn' { $C.Warn } 'crit' { $C.Crit } default { $C.Accent } })
+    $c.Bar.Background = Get-Brush $(switch ($Level) { 'ok' { $Pal.Ok } 'warn' { $Pal.Warn } 'crit' { $Pal.Crit } default { $Pal.Accent } })
 }
 
 # ---------- PAINEL ----------
@@ -1055,14 +1055,14 @@ function Build-PageDashboard {
     $grid = New-Object System.Windows.Controls.Primitives.UniformGrid
     $grid.Columns = 5
     $script:UpdBanner = New-Object System.Windows.Controls.Border
-    $script:UpdBanner.Background = Get-Brush $C.AccentSoft; $script:UpdBanner.BorderBrush = Get-Brush $C.AccentDeep; $script:UpdBanner.BorderThickness = '1'
+    $script:UpdBanner.Background = Get-Brush $Pal.AccentSoft; $script:UpdBanner.BorderBrush = Get-Brush $Pal.AccentDeep; $script:UpdBanner.BorderThickness = '1'
     $script:UpdBanner.CornerRadius = '8'; $script:UpdBanner.Padding = '14,8'; $script:UpdBanner.Margin = '0,0,0,12'; $script:UpdBanner.Visibility = 'Collapsed'
     $ub = New-Object System.Windows.Controls.DockPanel
     $ubBtn = New-ActionButton 'Atualizar' 'upd_apply' 'Primary'
     $ubBtn.Margin = '0'
     [System.Windows.Controls.DockPanel]::SetDock($ubBtn, 'Right')
     [void]$ub.Children.Add($ubBtn)
-    $script:UpdText = New-TB '' 13 $C.TextStrong -Margin '0,6,0,0'
+    $script:UpdText = New-TB '' 13 $Pal.TextStrong -Margin '0,6,0,0'
     [void]$ub.Children.Add($script:UpdText)
     $script:UpdBanner.Child = $ub
     [void]$root.Children.Add($script:UpdBanner)
@@ -1082,7 +1082,7 @@ function Build-PageDashboard {
     [void]$root.Children.Add($s.Border)
 
     $s2 = New-Section 'Situacao' ''
-    $script:DashInfo = New-TB 'Coletando...' 13 $C.Text
+    $script:DashInfo = New-TB 'Coletando...' 13 $Pal.Text
     [void]$s2.Panel.Children.Add($script:DashInfo)
     [void]$root.Children.Add($s2.Border)
     return $root
@@ -1243,7 +1243,7 @@ function Build-PageSessions {
     [void]$s.Panel.Children.Add($row)
     $script:SessGrid = New-Grid 420
     [void]$s.Panel.Children.Add($script:SessGrid)
-    $script:SessStatus = New-TB '' 11 $C.TextDim -Margin '0,0,0,8'
+    $script:SessStatus = New-TB '' 11 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:SessStatus)
 
     $act = New-Row
@@ -1383,7 +1383,7 @@ function Build-PageOptimize {
         [void]$row.Children.Add($rb)
     }
     [void]$s.Panel.Children.Add($row)
-    $script:OptDesc = New-TB '' 12 $C.Accent -Margin '0,10,0,6'
+    $script:OptDesc = New-TB '' 12 $Pal.Accent -Margin '0,10,0,6'
     [void]$s.Panel.Children.Add($script:OptDesc)
     [void]$root.Children.Add($s.Border)
 
@@ -1402,7 +1402,7 @@ function Build-PageOptimize {
     # Instaladores deixados na pasta da suite (virt-viewer*.msi e virtio-win-guest-tools*.exe)
     $script:InstChecks = @{}
     $inst = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'virt-viewer*.msi' -or $_.Name -like 'virtio-win-guest-tools*.exe' } | Sort-Object Name)
-    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 $C.TextStrong -Bold -Margin '0,10,0,2'))
+    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 $Pal.TextStrong -Bold -Margin '0,10,0,2'))
     if ($inst.Count -eq 0) {
         [void]$s2.Panel.Children.Add((New-Hint "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." '0,0,0,8'))
     } else {
@@ -1437,7 +1437,7 @@ function Build-PageHeap {
     [void]$s.Panel.Children.Add($row)
     $script:HeapTs = New-Check 'TSplus: remover do config.ini as linhas antigas HighDensityMode/UseLightShell (com backup)' $false
     [void]$s.Panel.Children.Add($script:HeapTs)
-    $script:HeapRec = New-TB '' 12 $C.Accent -Margin '0,8,0,8'
+    $script:HeapRec = New-TB '' 12 $Pal.Accent -Margin '0,8,0,8'
     [void]$s.Panel.Children.Add($script:HeapRec)
     $row2 = New-Row
     [void]$row2.Children.Add((New-PlainButton 'Usar valores recomendados' {
@@ -1610,7 +1610,7 @@ function Build-PageProfiles {
     [void]$s.Panel.Children.Add($r)
     $script:ProfGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:ProfGrid)
-    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para varias) e clique em Excluir.' 11 $C.TextDim -Margin '0,0,0,8'
+    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para varias) e clique em Excluir.' 11 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:ProfInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Excluir selecionados' 'prof_delete' 'Danger'))
@@ -1636,7 +1636,7 @@ function Load-Backups {
         $item = New-Object System.Windows.Controls.ListBoxItem
         $item.Content = ("{0}    {1} alteracao(oes)    {2}" -f $f.LastWriteTime.ToString('dd/MM/yyyy HH:mm'), $n, $f.Name)
         $item.Tag = $f.FullName
-        $item.Foreground = Get-Brush $C.Text
+        $item.Foreground = Get-Brush $Pal.Text
         [void]$script:BkList.Items.Add($item)
     }
 }
@@ -1660,7 +1660,7 @@ function Build-PageTools {
     [void]$r2.Children.Add((New-ActionButton 'Remover agendamento' 'sch_remove'))
     [void]$r2.Children.Add((New-PlainButton 'Ver status' { $script:SchStatus.Text = Get-ScheduleStatusText }))
     [void]$s.Panel.Children.Add($r2)
-    $script:SchStatus = New-TB (Get-ScheduleStatusText) 12 $C.TextDim -Margin '0,0,0,8'
+    $script:SchStatus = New-TB (Get-ScheduleStatusText) 12 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:SchStatus)
     [void]$root.Children.Add($s.Border)
 
@@ -1677,7 +1677,7 @@ function Build-PageTools {
 
     $s3 = New-Section 'Rollback' 'Cada otimizacao, troca de DNS ou liberacao de RDP gera um backup. Desfazer volta exatamente aos valores anteriores (NTFS, heap e Fair Share voltam a valer apos reboot).'
     $script:BkList = New-Object System.Windows.Controls.ListBox
-    $script:BkList.MaxHeight = 200; $script:BkList.Background = Get-Brush $C.Bg; $script:BkList.BorderBrush = Get-Brush $C.Border; $script:BkList.Margin = '0,0,0,10'
+    $script:BkList.MaxHeight = 200; $script:BkList.Background = Get-Brush $Pal.Bg; $script:BkList.BorderBrush = Get-Brush $Pal.Border; $script:BkList.Margin = '0,0,0,10'
     [void]$s3.Panel.Children.Add($script:BkList)
     $r4 = New-Row
     [void]$r4.Children.Add((New-PlainButton 'Atualizar lista' { Load-Backups }))
@@ -1721,17 +1721,17 @@ function New-TrendChart {
     param($Rows, [string]$Field, [string]$Title, [string]$Unit = '', $Threshold = $null, [string]$ThresholdLabel = '', [double]$FixedMax = 0)
     $pts = @($Rows | Where-Object { $null -ne $_[$Field] })
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.Border; $b.BorderThickness = '1'
+    $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.Border; $b.BorderThickness = '1'
     $b.CornerRadius = '8'; $b.Padding = '12,10'; $b.Margin = '0,0,12,12'
     $sp = New-Object System.Windows.Controls.StackPanel
     $b.Child = $sp
     $head = New-Object System.Windows.Controls.DockPanel
-    $cur = New-TB $(if ($pts.Count) { "atual: {0}{1}" -f [Math]::Round([double]$pts[-1][$Field], 1), $Unit } else { '' }) 12 $C.TextDim
+    $cur = New-TB $(if ($pts.Count) { "atual: {0}{1}" -f [Math]::Round([double]$pts[-1][$Field], 1), $Unit } else { '' }) 12 $Pal.TextDim
     [System.Windows.Controls.DockPanel]::SetDock($cur, 'Right')
     [void]$head.Children.Add($cur)
-    [void]$head.Children.Add((New-TB $Title 13 $C.TextStrong -Bold))
+    [void]$head.Children.Add((New-TB $Title 13 $Pal.TextStrong -Bold))
     [void]$sp.Children.Add($head)
-    $hover = New-TB ' ' 11 $C.TextDim -Margin '0,2,0,2'
+    $hover = New-TB ' ' 11 $Pal.TextDim -Margin '0,2,0,2'
     [void]$sp.Children.Add($hover)
     $W = 330; $H = 130; $L = 34; $T = 6; $B = 18
     $cv = New-Object System.Windows.Controls.Canvas
@@ -1748,24 +1748,24 @@ function New-TrendChart {
     foreach ($f in 0, 0.5, 1) {
         $y = $T + $ph - $f * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $C.Raised; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.Raised; $ln.StrokeThickness = 1
         [void]$cv.Children.Add($ln)
-        $lb = New-TB ([string][Math]::Round($max * $f)) 10 $C.TextDim
+        $lb = New-TB ([string][Math]::Round($max * $f)) 10 $Pal.TextDim
         [System.Windows.Controls.Canvas]::SetLeft($lb, 0); [System.Windows.Controls.Canvas]::SetTop($lb, $y - 7)
         [void]$cv.Children.Add($lb)
     }
     if ($null -ne $Threshold) {
         $y = $T + $ph - [Math]::Min(1, [double]$Threshold / $max) * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $C.Warn; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.Warn; $ln.StrokeThickness = 1
         $ln.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse('4 3')
         [void]$cv.Children.Add($ln)
-        $lb = New-TB $ThresholdLabel 10 $C.TextDim
+        $lb = New-TB $ThresholdLabel 10 $Pal.TextDim
         [System.Windows.Controls.Canvas]::SetRight($lb, 6); [System.Windows.Controls.Canvas]::SetTop($lb, [Math]::Max(0, $y - 15))
         [void]$cv.Children.Add($lb)
     }
     $pl = New-Object System.Windows.Shapes.Polyline
-    $pl.Stroke = Get-Brush $C.Accent; $pl.StrokeThickness = 2; $pl.StrokeLineJoin = 'Round'
+    $pl.Stroke = Get-Brush $Pal.Accent; $pl.StrokeThickness = 2; $pl.StrokeLineJoin = 'Round'
     $xs = New-Object 'System.Collections.Generic.List[double]'
     $pc = New-Object System.Windows.Media.PointCollection
     for ($i = 0; $i -lt $pts.Count; $i++) {
@@ -1776,13 +1776,13 @@ function New-TrendChart {
     $pl.Points = $pc
     [void]$cv.Children.Add($pl)
     $mk = New-Object System.Windows.Shapes.Ellipse
-    $mk.Width = 8; $mk.Height = 8; $mk.Fill = Get-Brush $C.Accent; $mk.Stroke = Get-Brush $C.Surface; $mk.StrokeThickness = 2
+    $mk.Width = 8; $mk.Height = 8; $mk.Fill = Get-Brush $Pal.Accent; $mk.Stroke = Get-Brush $Pal.Surface; $mk.StrokeThickness = 2
     [System.Windows.Controls.Canvas]::SetLeft($mk, $pc[$pc.Count - 1].X - 4); [System.Windows.Controls.Canvas]::SetTop($mk, $pc[$pc.Count - 1].Y - 4)
     [void]$cv.Children.Add($mk)
-    $d0 = New-TB $pts[0].Data.ToString('dd/MM') 10 $C.TextDim
+    $d0 = New-TB $pts[0].Data.ToString('dd/MM') 10 $Pal.TextDim
     [System.Windows.Controls.Canvas]::SetLeft($d0, $L); [System.Windows.Controls.Canvas]::SetTop($d0, $H - 14)
     [void]$cv.Children.Add($d0)
-    $d1 = New-TB $pts[-1].Data.ToString('dd/MM HH:mm') 10 $C.TextDim
+    $d1 = New-TB $pts[-1].Data.ToString('dd/MM HH:mm') 10 $Pal.TextDim
     [System.Windows.Controls.Canvas]::SetRight($d1, 4); [System.Windows.Controls.Canvas]::SetTop($d1, $H - 14)
     [void]$cv.Children.Add($d1)
     $cv.Tag = @{ Xs = $xs; Pc = $pc; Pts = $pts; Vals = $vals; Hover = $hover; Marker = $mk; Unit = $Unit }
@@ -1820,7 +1820,7 @@ function Update-ScoreView {
     if (Test-Path -LiteralPath $ScoreFile) {
         try {
             $n = Get-Content -LiteralPath $ScoreFile -Raw | ConvertFrom-Json
-            $col = switch ($n.Faixa) { 'Excelente' { $C.Ok } 'Bom' { $C.Ok } 'Atencao' { $C.Warn } default { $C.Crit } }
+            $col = switch ($n.Faixa) { 'Excelente' { $Pal.Ok } 'Bom' { $Pal.Ok } 'Atencao' { $Pal.Warn } default { $Pal.Crit } }
             $script:ScoreBig.Text = "$($n.Nota)"; $script:ScoreBig.Foreground = Get-Brush $col
             $script:ScoreTxt.Text = "$($n.Faixa)  |  calculada em $($n.Data)  |  $($n.Criticos) critico(s), $($n.Alertas) alerta(s)"
         } catch { }
@@ -1831,9 +1831,9 @@ function Build-PageHealth {
     $root = New-Object System.Windows.Controls.StackPanel
     $s = New-Section 'Nota de saude (0 a 100)' 'Parte de 100 e desconta pontos por itens criticos e de atencao do diagnostico e por uso alto de recursos. O detalhe do calculo sai no relatorio.'
     $row = New-Row
-    $script:ScoreBig = New-TB '--' 44 $C.TextStrong -Bold -Margin '0,0,22,0'
+    $script:ScoreBig = New-TB '--' 44 $Pal.TextStrong -Bold -Margin '0,0,22,0'
     [void]$row.Children.Add($script:ScoreBig)
-    $script:ScoreTxt = New-TB '' 13 $C.Text -Margin '0,22,0,0'
+    $script:ScoreTxt = New-TB '' 13 $Pal.Text -Margin '0,22,0,0'
     [void]$row.Children.Add($script:ScoreTxt)
     [void]$s.Panel.Children.Add($row)
     $r2 = New-Row
@@ -1856,7 +1856,7 @@ function Build-PageHealth {
     [void]$s2.Panel.Children.Add($r3)
     $script:TrendGrid = New-Object System.Windows.Controls.WrapPanel
     [void]$s2.Panel.Children.Add($script:TrendGrid)
-    $script:TrendInfo = New-TB '' 11 $C.TextDim -Margin '0,0,0,6'
+    $script:TrendInfo = New-TB '' 11 $Pal.TextDim -Margin '0,0,0,6'
     [void]$s2.Panel.Children.Add($script:TrendInfo)
     [void]$root.Children.Add($s2.Border)
     return $root
@@ -1871,7 +1871,7 @@ function Build-PageAv {
     [void]$s.Panel.Children.Add($r)
     $script:AvGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:AvGrid)
-    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True ja estao no Defender.' 11 $C.TextDim -Margin '0,0,0,8'
+    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True ja estao no Defender.' 11 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:AvInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Aplicar selecionadas no Defender' 'av_apply' 'Danger'))
@@ -1914,7 +1914,7 @@ function Add-CfgCheck {
 function Build-PageConfig {
     $c = Load-ConfigGui
     $root = New-Object System.Windows.Controls.StackPanel
-    if (-not $c) { [void]$root.Children.Add((New-TB 'Nao foi possivel ler a configuracao. Veja o log.' 13 $C.Crit)); return $root }
+    if (-not $c) { [void]$root.Children.Add((New-TB 'Nao foi possivel ler a configuracao. Veja o log.' 13 $Pal.Crit)); return $root }
     [void]$root.Children.Add((New-Hint "Arquivo: $env:ProgramData\WTS_Suite\WTS_Suite.config.json (acesso so Administradores e SYSTEM). Nenhuma senha fica no arquivo nem no script." '0,0,0,10'))
 
     $s = New-Section 'Empresa e relatorio para o cliente' 'Aparecem no cabecalho e no rodape do relatorio. Logo: PNG, JPG ou SVG ate 2 MB (fica embutido no HTML).'
@@ -2269,7 +2269,7 @@ $lastGroup = ''
 foreach ($k in $NavItems.Keys) {
     $it = $NavItems[$k]
     if ($it[0] -ne $lastGroup) {
-        $gh = New-TB $it[0] 10.5 $C.TextFaint -Bold -Margin $(if ($lastGroup) { '12,16,0,6' } else { '12,6,0,6' })
+        $gh = New-TB $it[0] 10.5 $Pal.TextFaint -Bold -Margin $(if ($lastGroup) { '12,16,0,6' } else { '12,6,0,6' })
         [void]$UI.NavPanel.Children.Add($gh)
         $lastGroup = $it[0]
     }
