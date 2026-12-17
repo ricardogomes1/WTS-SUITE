@@ -1,10 +1,17 @@
 ﻿#requires -version 5.1
 <#
 ==============================================================================
- WTS SUITE V11 - INTERFACE GRAFICA (WPF, sem instalar nada)
+ MAIS DADOS | WTS SUITE - INTERFACE GRAFICA (WPF, sem instalar nada)
  Usa o WTS_Suite.ps1 da mesma pasta como motor. Tarefas longas rodam em
  segundo plano (runspace): a janela nunca trava.
  Modo console continua disponivel: ABRIR_WTS_SUITE_CONSOLE.bat
+
+ Identidade visual
+   - Cores: tabela $Theme logo abaixo (um lugar so para trocar a paleta).
+   - Logo: Configuracoes > Empresa > Logo (PNG/JPG). Sem logo configurado, usa
+     logo.png / logo_maisdados.png da pasta da suite; sem nenhum, desenha a
+     marca "mais dados" em vetor.
+   - Sem sombras, transparencias nem animacoes: leve para rodar dentro de RDP.
 ==============================================================================
 #>
 param()
@@ -43,177 +50,546 @@ $sync = [hashtable]::Synchronized(@{
 })
 
 # ------------------------------------------------------------------------------
-# XAML da janela principal
+# Tema (paleta unica: troque aqui para ajustar as cores da marca)
+# ------------------------------------------------------------------------------
+$Theme = [ordered]@{
+    Bg          = '#0B1220'   # fundo da area de conteudo
+    Sidebar     = '#08101E'   # menu lateral
+    Surface     = '#111A2E'   # cartoes e secoes
+    Surface2    = '#152039'   # cabecalho de tabela, hover
+    Raised      = '#1A2643'   # botoes secundarios
+    RaisedHover = '#223052'
+    Border      = '#24324F'
+    BorderSoft  = '#1B2741'
+    Text        = '#D5DEEC'
+    TextStrong  = '#F3F6FB'
+    TextDim     = '#8D9BB5'
+    TextFaint   = '#5E6D89'
+    Accent      = '#2F8CFF'   # azul da marca
+    AccentHover = '#4C9DFF'
+    AccentDeep  = '#1D63D6'
+    AccentSoft  = '#132A4F'
+    Accent2     = '#16B8A6'   # verde-agua (segunda cor da marca)
+    Ok          = '#34C77B'
+    Warn        = '#F0B429'
+    Crit        = '#F2555A'
+    Info        = '#38BDF8'
+    DangerBg    = '#2A1420'
+    DangerLine  = '#E5484D'
+    DangerText  = '#FFB4B0'
+    LogBg       = '#070C17'
+}
+$C = $Theme
+$BrandName = 'Mais Dados'
+
+# Icones (fonte Segoe MDL2 Assets, nativa do Windows 10 / Server 2016+). Sem a fonte, os icones sao omitidos.
+$HasIconFont = $false
+try { $HasIconFont = [bool]([System.Windows.Media.Fonts]::SystemFontFamilies | Where-Object { $_.Source -eq 'Segoe MDL2 Assets' } | Select-Object -First 1) } catch { }
+$IconFont = if ($HasIconFont) { 'Segoe MDL2 Assets' } else { 'Segoe UI' }
+
+# ------------------------------------------------------------------------------
+# XAML da janela principal (cores entram pelos marcadores @@Nome@@)
 # ------------------------------------------------------------------------------
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WTS Suite V11" Width="1340" Height="880" MinWidth="1100" MinHeight="680"
-        WindowStartupLocation="CenterScreen" Background="#0D1117" Foreground="#C9D1D9"
-        FontFamily="Segoe UI" FontSize="13">
+        Title="WTS Suite" Width="1360" Height="880" MinWidth="1120" MinHeight="700"
+        WindowStartupLocation="CenterScreen" Background="@@Bg@@" Foreground="@@Text@@"
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
   <Window.Resources>
+    <SolidColorBrush x:Key="BrBg" Color="@@Bg@@"/>
+    <SolidColorBrush x:Key="BrSurface" Color="@@Surface@@"/>
+    <SolidColorBrush x:Key="BrSurface2" Color="@@Surface2@@"/>
+    <SolidColorBrush x:Key="BrRaised" Color="@@Raised@@"/>
+    <SolidColorBrush x:Key="BrRaisedHover" Color="@@RaisedHover@@"/>
+    <SolidColorBrush x:Key="BrBorder" Color="@@Border@@"/>
+    <SolidColorBrush x:Key="BrText" Color="@@Text@@"/>
+    <SolidColorBrush x:Key="BrTextStrong" Color="@@TextStrong@@"/>
+    <SolidColorBrush x:Key="BrTextDim" Color="@@TextDim@@"/>
+    <SolidColorBrush x:Key="BrAccent" Color="@@Accent@@"/>
+    <SolidColorBrush x:Key="BrAccentSoft" Color="@@AccentSoft@@"/>
+
+    <!-- Botao padrao (secundario) -->
     <Style x:Key="Act" TargetType="Button">
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="Background" Value="#21262D"/>
-      <Setter Property="BorderBrush" Value="#30363D"/>
-      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="Background" Value="@@Raised@@"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
+      <Setter Property="Padding" Value="16,0"/>
+      <Setter Property="MinHeight" Value="34"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12.5"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#58A6FF"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/>
+                <Setter TargetName="b" Property="Background" Value="@@RaisedHover@@"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="@@Surface2@@"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- Botao principal (azul da marca) -->
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Act}">
-      <Setter Property="Background" Value="#238636"/>
-      <Setter Property="BorderBrush" Value="#2EA043"/>
-      <Setter Property="Foreground" Value="White"/>
-    </Style>
-    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Act}">
-      <Setter Property="Background" Value="#3D1418"/>
-      <Setter Property="BorderBrush" Value="#DA3633"/>
-      <Setter Property="Foreground" Value="#FFA198"/>
-    </Style>
-    <Style x:Key="Nav" TargetType="Button">
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Padding" Value="14,9"/>
-      <Setter Property="Margin" Value="0,1"/>
-      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="@@Accent@@"/>
+      <Setter Property="BorderBrush" Value="@@Accent@@"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#21262D"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentHover@@"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentDeep@@"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="Margin" Value="0,3,0,3"/>
+    <!-- Botao de acao de risco -->
+    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Act}">
+      <Setter Property="Background" Value="@@DangerBg@@"/>
+      <Setter Property="BorderBrush" Value="@@DangerLine@@"/>
+      <Setter Property="Foreground" Value="@@DangerText@@"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#3A1824"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#4A1C2A"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
+    <!-- Item do menu lateral: icone + texto, barra azul quando selecionado (Tag = "sel") -->
+    <Style x:Key="Nav" TargetType="Button">
+      <Setter Property="Foreground" Value="@@TextDim@@"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+              </Border>
+              <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Margin="0,8" CornerRadius="2" Background="@@Accent@@" Visibility="Collapsed"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="@@Surface@@"/>
+                <Setter Property="Foreground" Value="@@TextStrong@@"/>
+              </Trigger>
+              <Trigger Property="Tag" Value="sel">
+                <Setter TargetName="b" Property="Background" Value="@@AccentSoft@@"/>
+                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="@@TextStrong@@"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Barra de rolagem fina -->
+    <Style x:Key="ScrollThumb" TargetType="Thumb">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border x:Name="t" Background="@@Border@@" CornerRadius="4"/>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Background" Value="@@TextFaint@@"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="2">
+                <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}" MinHeight="30"/></Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="10"/>
+          <Setter Property="MinHeight" Value="10"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Grid Background="Transparent">
+                  <Track x:Name="PART_Track" IsDirectionReversed="False" Margin="2">
+                    <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}" MinWidth="30"/></Track.Thumb>
+                  </Track>
+                </Grid>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <!-- Caixa de marcar -->
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="Margin" Value="0,4,12,4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="@@TextFaint@@" Background="@@Bg@@" VerticalAlignment="Top" Margin="0,1,0,0">
+                <Path x:Name="chk" Data="M 3.5,9 L 7.5,13 L 14.5,5" Stroke="#FFFFFF" StrokeThickness="2.2" Visibility="Collapsed"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="-1,-1,0,0"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="Background" Value="@@Accent@@"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="@@Accent@@"/>
+                <Setter TargetName="chk" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Seletor segmentado (perfis Leve / Padrao / Maximo) -->
     <Style TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="Margin" Value="0,0,20,0"/>
+      <Setter Property="Foreground" Value="@@TextDim@@"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" CornerRadius="6" BorderThickness="1" BorderBrush="@@Border@@" Background="@@Bg@@" Padding="18,8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="@@AccentSoft@@"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/>
+                <Setter Property="Foreground" Value="@@TextStrong@@"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#0D1117"/>
-      <Setter Property="Foreground" Value="#E6EDF3"/>
-      <Setter Property="BorderBrush" Value="#30363D"/>
-      <Setter Property="CaretBrush" Value="#E6EDF3"/>
-      <Setter Property="Padding" Value="6,4"/>
+      <Setter Property="Background" Value="@@Bg@@"/>
+      <Setter Property="Foreground" Value="@@TextStrong@@"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
+      <Setter Property="CaretBrush" Value="@@TextStrong@@"/>
+      <Setter Property="SelectionBrush" Value="@@Accent@@"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@TextFaint@@"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- ComboBox escuro (o padrao do Windows fica branco no tema escuro) -->
+    <Style x:Key="ComboToggle" TargetType="ToggleButton">
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="b" Background="@@Bg@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="6">
+              <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Data="M 0,0 L 4,4 L 8,0"
+                    Stroke="@@TextDim@@" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="@@TextStrong@@"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Style="{StaticResource ComboToggle}" Focusable="False"
+                            IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+              <ContentPresenter Margin="10,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                                Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+              <Popup x:Name="PART_Popup" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Placement="Bottom" AllowsTransparency="False" Focusable="False" PopupAnimation="None">
+                <Border Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" Margin="0,2,0,0"
+                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentSoft@@"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="@@TextStrong@@"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="Background" Value="@@Bg@@"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
+      <Setter Property="Foreground" Value="@@Text@@"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="@@Surface2@@"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentSoft@@"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="@@Surface2@@"/>
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="MaxWidth" Value="420"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="DataGrid">
-      <Setter Property="Background" Value="#0D1117"/>
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="RowBackground" Value="#161B22"/>
-      <Setter Property="AlternatingRowBackground" Value="#11161D"/>
-      <Setter Property="BorderBrush" Value="#30363D"/>
+      <Setter Property="Background" Value="@@Bg@@"/>
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="RowBackground" Value="@@Surface@@"/>
+      <Setter Property="AlternatingRowBackground" Value="#0F182B"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="HorizontalGridLinesBrush" Value="#21262D"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="@@BorderSoft@@"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="IsReadOnly" Value="True"/>
       <Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="SelectionUnit" Value="FullRow"/>
+      <Setter Property="RowHeight" Value="30"/>
+      <Setter Property="ColumnHeaderHeight" Value="34"/>
     </Style>
     <Style TargetType="DataGridColumnHeader">
-      <Setter Property="Background" Value="#21262D"/>
-      <Setter Property="Foreground" Value="#C9D1D9"/>
-      <Setter Property="Padding" Value="8,6"/>
-      <Setter Property="BorderBrush" Value="#30363D"/>
+      <Setter Property="Background" Value="@@Surface2@@"/>
+      <Setter Property="Foreground" Value="@@TextDim@@"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="BorderBrush" Value="@@Border@@"/>
       <Setter Property="BorderThickness" Value="0,0,1,1"/>
+    </Style>
+    <Style TargetType="DataGridRow">
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="@@Surface2@@"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style TargetType="DataGridCell">
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#1F6FEB"/>
-          <Setter Property="Foreground" Value="White"/>
+          <Setter Property="Background" Value="@@AccentDeep@@"/>
+          <Setter Property="Foreground" Value="#FFFFFF"/>
         </Trigger>
       </Style.Triggers>
     </Style>
   </Window.Resources>
 
   <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="26"/>
+    </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="236"/>
+      <ColumnDefinition Width="248"/>
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
 
-    <Border Grid.Column="0" Background="#161B22" BorderBrush="#30363D" BorderThickness="0,0,1,0">
+    <!-- MENU LATERAL -->
+    <Border Grid.Column="0" Background="@@Sidebar@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,1,0">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="20,22,18,18">
-          <TextBlock Text="WTS SUITE" FontSize="24" FontWeight="Bold" Foreground="#58A6FF"/>
-          <TextBlock Text="Otimizacao  |  Diagnostico  |  Reparo" Foreground="#8B949E" FontSize="11"/>
-        </StackPanel>
-        <TextBlock DockPanel.Dock="Bottom" Margin="20,12" Foreground="#6E7681" FontSize="11" TextWrapping="Wrap"
-                   Text="V11 - nada aqui derruba sessoes RDP sem a sua confirmacao."/>
-        <StackPanel x:Name="NavPanel" Margin="10,0"/>
+        <Border DockPanel.Dock="Top" Padding="20,20,18,18" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
+          <StackPanel>
+            <ContentControl x:Name="BrandHost" Height="40" HorizontalAlignment="Left"/>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+              <Border Background="@@AccentSoft@@" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                <TextBlock Text="WTS SUITE" Foreground="@@Accent@@" FontSize="10.5" FontWeight="Bold"/>
+              </Border>
+              <TextBlock x:Name="TxtVersion" Text="" Foreground="@@TextFaint@@" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Padding="20,12,18,14" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="7" Height="7" Fill="@@Ok@@" VerticalAlignment="Center" Margin="0,0,7,0"/>
+              <TextBlock Text="Modo seguro para producao" Foreground="@@Text@@" FontSize="11.5" FontWeight="SemiBold"/>
+            </StackPanel>
+            <TextBlock Margin="14,3,0,0" Foreground="@@TextFaint@@" FontSize="11" TextWrapping="Wrap"
+                       Text="Nada derruba sessoes RDP sem a sua confirmacao."/>
+          </StackPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="NavPanel" Margin="12,10,12,10"/>
+        </ScrollViewer>
       </DockPanel>
     </Border>
 
+    <!-- CONTEUDO -->
     <Grid Grid.Column="1">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
-        <RowDefinition Height="5"/>
-        <RowDefinition Height="230"/>
+        <RowDefinition Height="6"/>
+        <RowDefinition Height="220" MinHeight="90"/>
       </Grid.RowDefinitions>
 
-      <Border Grid.Row="0" Padding="26,16" BorderBrush="#30363D" BorderThickness="0,0,0,1">
+      <Border Grid.Row="0" Padding="28,18,28,16" Background="@@Bg@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Ellipse x:Name="BusyDot" Width="10" Height="10" Fill="#3FB950" Margin="0,0,8,0"/>
-            <TextBlock x:Name="TxtTask" Text="Pronto" Foreground="#8B949E" VerticalAlignment="Center"/>
+            <Border Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="14" Padding="12,5" Margin="0,0,10,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="TxtHostIcon" Text="" FontFamily="Segoe MDL2 Assets" Foreground="@@TextDim@@" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock x:Name="TxtHostChip" Text="" Foreground="@@Text@@" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <Border x:Name="StatusPill" Background="#0F2A1E" BorderBrush="#1E5A3C" BorderThickness="1" CornerRadius="14" Padding="12,5">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="BusyDot" Width="8" Height="8" Fill="@@Ok@@" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTask" Text="Pronto" Foreground="@@Text@@" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
-          <StackPanel>
-            <TextBlock x:Name="TxtPageTitle" Text="Painel" FontSize="21" FontWeight="SemiBold" Foreground="#E6EDF3"/>
-            <TextBlock x:Name="TxtServer" Text="" Foreground="#8B949E"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="TxtCrumb" Text="" Foreground="@@TextFaint@@" FontSize="11" FontWeight="SemiBold"/>
+            <TextBlock x:Name="TxtPageTitle" Text="Painel" FontSize="22" FontWeight="SemiBold" Foreground="@@TextStrong@@" Margin="0,1,0,0"/>
+            <TextBlock x:Name="TxtServer" Text="" Foreground="@@TextDim@@" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
         </DockPanel>
       </Border>
 
-      <ScrollViewer Grid.Row="1" x:Name="PageHost" VerticalScrollBarVisibility="Auto" Padding="26,18,26,8"/>
+      <ScrollViewer Grid.Row="1" x:Name="PageHost" VerticalScrollBarVisibility="Auto" Padding="28,20,28,8"/>
 
-      <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Background="#30363D"/>
+      <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" Background="@@Bg@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0" ShowsPreview="False"/>
 
-      <Border Grid.Row="3" Background="#010409">
+      <Border Grid.Row="3" Background="@@LogBg@@">
         <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="14,8,14,6">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button x:Name="BtnReport" Content="Abrir relatorio" Style="{StaticResource Primary}" Margin="0,0,6,0" Padding="12,4" IsEnabled="False"/>
-              <Button x:Name="BtnLogs" Content="Pasta de logs" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,4"/>
-              <Button x:Name="BtnClear" Content="Limpar" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,4"/>
-              <Button x:Name="BtnCancel" Content="Cancelar tarefa" Style="{StaticResource Danger}" Margin="0" Padding="12,4" IsEnabled="False"/>
-            </StackPanel>
-            <TextBlock Text="LOG AO VIVO" Foreground="#8B949E" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,14,0"/>
-            <ProgressBar x:Name="Progress" Height="6" Margin="0,0,16,0" VerticalAlignment="Center" Background="#21262D" Foreground="#58A6FF" BorderThickness="0" Maximum="100"/>
-          </DockPanel>
-          <RichTextBox x:Name="LogBox" IsReadOnly="True" Background="#010409" Foreground="#C9D1D9" BorderThickness="0"
-                       FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="10,0"/>
+          <Border DockPanel.Dock="Top" Padding="16,8,14,8" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="BtnReport" Content="Abrir relatorio" Style="{StaticResource Primary}" Margin="0,0,6,0" Padding="12,0" MinHeight="28" IsEnabled="False"/>
+                <Button x:Name="BtnLogs" Content="Pasta de logs" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,0" MinHeight="28"/>
+                <Button x:Name="BtnClear" Content="Limpar" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,0" MinHeight="28"/>
+                <Button x:Name="BtnCancel" Content="Cancelar tarefa" Style="{StaticResource Danger}" Margin="0" Padding="12,0" MinHeight="28" IsEnabled="False"/>
+              </StackPanel>
+              <TextBlock x:Name="TxtLogIcon" Text="" FontFamily="Segoe MDL2 Assets" Foreground="@@Accent@@" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Text="CONSOLE DE ATIVIDADES" Foreground="@@TextDim@@" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,16,0"/>
+              <ProgressBar x:Name="Progress" Height="4" Margin="0,0,16,0" VerticalAlignment="Center" Background="@@Surface@@" Foreground="@@Accent@@" BorderThickness="0" Maximum="100"/>
+            </DockPanel>
+          </Border>
+          <RichTextBox x:Name="LogBox" IsReadOnly="True" Background="@@LogBg@@" Foreground="@@Text@@" BorderThickness="0"
+                       FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="12,6"/>
         </DockPanel>
       </Border>
     </Grid>
+
+    <!-- BARRA DE STATUS -->
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="@@Sidebar@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0" Padding="14,0">
+      <DockPanel>
+        <TextBlock x:Name="TxtStatusRight" DockPanel.Dock="Right" Foreground="@@TextFaint@@" FontSize="11" VerticalAlignment="Center"/>
+        <TextBlock x:Name="TxtStatusLeft" Foreground="@@TextFaint@@" FontSize="11" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
   </Grid>
 </Window>
 '@
+foreach ($k in $Theme.Keys) { $xaml = $xaml.Replace("@@$k@@", $Theme[$k]) }
 
 try {
     $Window = [Windows.Markup.XamlReader]::Parse($xaml)
@@ -222,23 +598,121 @@ try {
     exit 1
 }
 $UI = @{}
-foreach ($n in 'NavPanel', 'BusyDot', 'TxtTask', 'TxtPageTitle', 'TxtServer', 'PageHost', 'BtnReport', 'BtnLogs', 'BtnClear', 'BtnCancel', 'Progress', 'LogBox') { $UI[$n] = $Window.FindName($n) }
+foreach ($n in 'NavPanel', 'BrandHost', 'TxtVersion', 'TxtCrumb', 'TxtHostIcon', 'TxtHostChip', 'StatusPill', 'BusyDot', 'TxtTask', 'TxtPageTitle', 'TxtServer', 'PageHost',
+               'BtnReport', 'BtnLogs', 'BtnClear', 'BtnCancel', 'Progress', 'LogBox', 'TxtLogIcon', 'TxtStatusLeft', 'TxtStatusRight') { $UI[$n] = $Window.FindName($n) }
 $UI.LogBox.Document.Blocks.Clear()
 $UI.LogBox.Document.PageWidth = 4000
-$Window.Title = "WTS Suite $LocalVersion"
+$Window.Title = "$BrandName  |  WTS Suite $LocalVersion  -  $env:COMPUTERNAME"
+$UI.TxtVersion.Text = "versao $LocalVersion"
+$UI.TxtHostChip.Text = $env:COMPUTERNAME
+if ($HasIconFont) { $UI.TxtHostIcon.Text = [string][char]0xE7F4; $UI.TxtLogIcon.Text = [string][char]0xE756 } else { $UI.TxtHostIcon.Visibility = 'Collapsed'; $UI.TxtLogIcon.Visibility = 'Collapsed' }
+$UI.TxtStatusLeft.Text = "$BrandName  -  WTS Suite $LocalVersion  |  operador: $env:USERDOMAIN\$env:USERNAME"
+$UI.TxtStatusRight.Text = "Logs e backups: $LogRoot"
 
 # ------------------------------------------------------------------------------
 # Helpers de interface
 # ------------------------------------------------------------------------------
 $BrushConv = New-Object System.Windows.Media.BrushConverter
-function Get-Brush { param([string]$Hex) return $BrushConv.ConvertFromString($Hex) }
+$BrushCache = @{}
+function Get-Brush {
+    param([string]$Hex)
+    if (-not $BrushCache.ContainsKey($Hex)) { $b = $BrushConv.ConvertFromString($Hex); try { $b.Freeze() } catch { }; $BrushCache[$Hex] = $b }
+    return $BrushCache[$Hex]
+}
 $ColorMap = @{
-    Green = '#3FB950'; Yellow = '#D29922'; Red = '#F85149'; Cyan = '#58A6FF'; Magenta = '#BC8CFF'
-    DarkGray = '#6E7681'; Gray = '#C9D1D9'; White = '#FFFFFF'; DarkYellow = '#BB8009'; DarkCyan = '#39C5CF'
+    Green = $C.Ok; Yellow = $C.Warn; Red = $C.Crit; Cyan = $C.Info; Magenta = '#C4A1FF'
+    DarkGray = $C.TextFaint; Gray = $C.Text; White = '#FFFFFF'; DarkYellow = '#C99A2E'; DarkCyan = $C.Accent2
 }
 
+# ---------- Marca (logo) ----------
+function Get-BrandLogoPath {
+    # 1) logo configurado no relatorio do cliente  2) logo.png / logo_maisdados.png na pasta da suite
+    $cands = @()
+    try {
+        $cf = Join-Path $env:ProgramData 'WTS_Suite\WTS_Suite.config.json'
+        if (Test-Path -LiteralPath $cf) { $l = (Get-Content -LiteralPath $cf -Raw | ConvertFrom-Json).Empresa.Logo; if ($l) { $cands += [string]$l } }
+    } catch { }
+    foreach ($n in 'logo_maisdados.png', 'logo-maisdados.png', 'logo.png', 'logo.jpg') { $cands += (Join-Path $PSScriptRoot $n) }
+    foreach ($p in $cands) { if ($p -match '\.(png|jpe?g|gif|bmp)$' -and (Test-Path -LiteralPath $p)) { return $p } }
+    return $null
+}
+
+function New-BrandMark {
+    # Marca desenhada em vetor: quadrado com gradiente azul > verde-agua, sinal de "+" e tres barras de dados
+    param([double]$Size = 40)
+    $g = New-Object System.Windows.Controls.Grid
+    $g.Width = $Size; $g.Height = $Size
+    $bg = New-Object System.Windows.Controls.Border
+    $bg.CornerRadius = New-Object System.Windows.CornerRadius ($Size * 0.24)
+    $lg = New-Object System.Windows.Media.LinearGradientBrush
+    $lg.StartPoint = New-Object System.Windows.Point(0, 0); $lg.EndPoint = New-Object System.Windows.Point(1, 1)
+    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($C.Accent)), 0)))
+    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($C.Accent2)), 1)))
+    $bg.Background = $lg
+    [void]$g.Children.Add($bg)
+    $cv = New-Object System.Windows.Controls.Canvas
+    $cv.Width = $Size; $cv.Height = $Size
+    $u = $Size / 40
+    # barras de dados (embaixo, da esquerda para a direita)
+    foreach ($bar in @(@(9, 10), @(16, 16), @(23, 22))) {
+        $r = New-Object System.Windows.Shapes.Rectangle
+        $r.Width = 5 * $u; $r.Height = $bar[1] * $u; $r.RadiusX = 1.5 * $u; $r.RadiusY = 1.5 * $u
+        $r.Fill = Get-Brush '#FFFFFF'; $r.Opacity = 0.92
+        [System.Windows.Controls.Canvas]::SetLeft($r, $bar[0] * $u); [System.Windows.Controls.Canvas]::SetTop($r, (31 - $bar[1]) * $u)
+        [void]$cv.Children.Add($r)
+    }
+    # sinal de "+" (canto superior direito)
+    foreach ($pl in @(@(29.5, 6, 3, 11), @(25.5, 10, 11, 3))) {
+        $r = New-Object System.Windows.Shapes.Rectangle
+        $r.Width = $pl[2] * $u; $r.Height = $pl[3] * $u; $r.RadiusX = 1.2 * $u; $r.RadiusY = 1.2 * $u
+        $r.Fill = Get-Brush '#FFFFFF'
+        [System.Windows.Controls.Canvas]::SetLeft($r, $pl[0] * $u); [System.Windows.Controls.Canvas]::SetTop($r, $pl[1] * $u)
+        [void]$cv.Children.Add($r)
+    }
+    [void]$g.Children.Add($cv)
+    return $g
+}
+
+function Set-BrandHeader {
+    $logo = Get-BrandLogoPath
+    if ($logo) {
+        try {
+            $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
+            $bmp.BeginInit(); $bmp.CacheOption = 'OnLoad'; $bmp.UriSource = New-Object System.Uri($logo); $bmp.EndInit()
+            $img = New-Object System.Windows.Controls.Image
+            $img.Source = $bmp; $img.Height = 40; $img.MaxWidth = 200; $img.Stretch = 'Uniform'; $img.HorizontalAlignment = 'Left'
+            [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($img, 'HighQuality')
+            $UI.BrandHost.Content = $img
+            return
+        } catch { }
+    }
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Orientation = 'Horizontal'
+    [void]$sp.Children.Add((New-BrandMark 38))
+    $tx = New-Object System.Windows.Controls.TextBlock
+    $tx.VerticalAlignment = 'Center'; $tx.Margin = '11,0,0,0'; $tx.FontSize = 21
+    $r1 = New-Object System.Windows.Documents.Run('mais'); $r1.FontWeight = [System.Windows.FontWeights]::Bold; $r1.Foreground = Get-Brush $C.TextStrong
+    $r2 = New-Object System.Windows.Documents.Run('dados'); $r2.FontWeight = [System.Windows.FontWeights]::Light; $r2.Foreground = Get-Brush $C.Accent
+    [void]$tx.Inlines.Add($r1); [void]$tx.Inlines.Add($r2)
+    [void]$sp.Children.Add($tx)
+    $UI.BrandHost.Content = $sp
+}
+
+function Set-WindowIcon {
+    # Icone da janela/barra de tarefas gerado a partir da marca vetorial (sem arquivo .ico)
+    try {
+        $m = New-BrandMark 64
+        $m.Measure((New-Object System.Windows.Size(64, 64))); $m.Arrange((New-Object System.Windows.Rect(0, 0, 64, 64)))
+        $rt = New-Object System.Windows.Media.Imaging.RenderTargetBitmap(64, 64, 96, 96, [System.Windows.Media.PixelFormats]::Pbgra32)
+        $rt.Render($m)
+        $Window.Icon = $rt
+    } catch { }
+}
+Set-BrandHeader
+Set-WindowIcon
+
 function New-TB {
-    param([string]$Text, [double]$Size = 13, [string]$Color = '#C9D1D9', [switch]$Bold, [string]$Margin = '0')
+    param([string]$Text, [double]$Size = 13, [string]$Color = $C.Text, [switch]$Bold, [string]$Margin = '0')
     $t = New-Object System.Windows.Controls.TextBlock
     $t.Text = $Text; $t.FontSize = $Size; $t.Foreground = Get-Brush $Color
     $t.TextWrapping = 'Wrap'; $t.Margin = $Margin
@@ -247,15 +721,36 @@ function New-TB {
 }
 
 function New-Section {
+    # Cartao de secao: titulo com marcador azul, descricao e area de conteudo
     param([string]$Title, [string]$Desc = '')
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush '#161B22'; $b.BorderBrush = Get-Brush '#30363D'; $b.BorderThickness = '1'
-    $b.CornerRadius = '8'; $b.Padding = '18,14,18,8'; $b.Margin = '0,0,0,14'
+    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.BorderSoft; $b.BorderThickness = '1'
+    $b.CornerRadius = '10'; $b.Padding = '22,18,22,12'; $b.Margin = '0,0,0,16'
     $sp = New-Object System.Windows.Controls.StackPanel
     $b.Child = $sp
-    [void]$sp.Children.Add((New-TB $Title 15 '#E6EDF3' -Bold))
-    if ($Desc) { [void]$sp.Children.Add((New-TB $Desc 12 '#8B949E' -Margin '0,3,0,10')) } else { [void]$sp.Children.Add((New-TB '' 4)) }
+    $hd = New-Object System.Windows.Controls.StackPanel
+    $hd.Orientation = 'Horizontal'
+    $mk = New-Object System.Windows.Controls.Border
+    $mk.Width = 3; $mk.Height = 16; $mk.CornerRadius = '2'; $mk.Background = Get-Brush $C.Accent; $mk.Margin = '0,1,10,0'; $mk.VerticalAlignment = 'Center'
+    [void]$hd.Children.Add($mk)
+    [void]$hd.Children.Add((New-TB $Title 15.5 $C.TextStrong -Bold))
+    [void]$sp.Children.Add($hd)
+    if ($Desc) { [void]$sp.Children.Add((New-TB $Desc 12.5 $C.TextDim -Margin '13,6,0,14')) } else { [void]$sp.Children.Add((New-TB '' 6)) }
     return @{ Border = $b; Panel = $sp }
+}
+
+function New-Hint {
+    # Nota de rodape de secao com icone de informacao
+    param([string]$Text, [string]$Margin = '0,2,0,6')
+    $sp = New-Object System.Windows.Controls.DockPanel
+    $sp.Margin = $Margin
+    if ($HasIconFont) {
+        $ic = New-TB ([string][char]0xE946) 12 $C.TextFaint -Margin '0,1,8,0'
+        $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
+        [void]$sp.Children.Add($ic)
+    }
+    [void]$sp.Children.Add((New-TB $Text 11.5 $C.TextDim))
+    return $sp
 }
 
 function New-Row { $w = New-Object System.Windows.Controls.WrapPanel; $w.Margin = '0,2,0,2'; return $w }
@@ -283,7 +778,7 @@ function New-Field {
     param([string]$Label, [string]$Value, [int]$Width = 90)
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Orientation = 'Horizontal'; $sp.Margin = '0,0,22,8'
-    $l = New-TB $Label 13 '#C9D1D9' -Margin '0,4,8,0'
+    $l = New-TB $Label 13 $C.Text -Margin '0,4,8,0'
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = $Value; $tb.Width = $Width
     [void]$sp.Children.Add($l); [void]$sp.Children.Add($tb)
@@ -301,13 +796,13 @@ function New-Check {
 function New-Grid {
     param([int]$MaxHeight = 380, [switch]$Multi)
     $g = New-Object System.Windows.Controls.DataGrid
-    $g.MaxHeight = $MaxHeight; $g.MinHeight = 120; $g.AutoGenerateColumns = $true; $g.Margin = '0,4,0,10'
+    $g.MaxHeight = $MaxHeight; $g.MinHeight = 140; $g.AutoGenerateColumns = $true; $g.Margin = '0,6,0,10'
     $g.SelectionMode = if ($Multi) { 'Extended' } else { 'Single' }
     return $g
 }
 
-function Show-Msg { param([string]$Text, [string]$Icon = 'Information') [System.Windows.MessageBox]::Show($Window, $Text, 'WTS Suite', 'OK', $Icon) | Out-Null }
-function Ask-YesNo { param([string]$Text) return ([System.Windows.MessageBox]::Show($Window, $Text, 'WTS Suite - confirmar', 'YesNo', 'Warning') -eq 'Yes') }
+function Show-Msg { param([string]$Text, [string]$Icon = 'Information') [System.Windows.MessageBox]::Show($Window, $Text, "$BrandName | WTS Suite", 'OK', $Icon) | Out-Null }
+function Ask-YesNo { param([string]$Text) return ([System.Windows.MessageBox]::Show($Window, $Text, "$BrandName | WTS Suite - confirmar", 'YesNo', 'Warning') -eq 'Yes') }
 function Ask-Typed {
     param([string]$Word, [string]$Text)
     $r = [Microsoft.VisualBasic.Interaction]::InputBox("$Text`n`nPara confirmar, digite exatamente: $Word", 'WTS Suite - confirmacao forte', '')
@@ -316,7 +811,7 @@ function Ask-Typed {
 
 function Add-LogLine {
     param([string]$Text, [string]$Color = 'Gray')
-    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = '#C9D1D9' }
+    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = $C.Text }
     $p = New-Object System.Windows.Documents.Paragraph
     $p.Margin = '0'
     $r = New-Object System.Windows.Documents.Run($Text)
@@ -391,11 +886,13 @@ function Set-Busy {
     foreach ($b in $script:ActionButtons) { $b.IsEnabled = -not $Busy }
     $UI.BtnCancel.IsEnabled = $Busy
     if ($Busy) {
-        $UI.BusyDot.Fill = Get-Brush '#D29922'
+        $UI.BusyDot.Fill = Get-Brush $C.Warn
+        $UI.StatusPill.Background = Get-Brush '#2A2210'; $UI.StatusPill.BorderBrush = Get-Brush '#6B5412'
         $UI.TxtTask.Text = "Executando: $Title"
         $UI.Progress.IsIndeterminate = $true
     } else {
-        $UI.BusyDot.Fill = Get-Brush '#3FB950'
+        $UI.BusyDot.Fill = Get-Brush $C.Ok
+        $UI.StatusPill.Background = Get-Brush '#0F2A1E'; $UI.StatusPill.BorderBrush = Get-Brush '#1E5A3C'
         $UI.Progress.IsIndeterminate = $false
     }
 }
@@ -479,6 +976,13 @@ try {
     if (Test-Path $nf) { try { $n = Get-Content $nf -Raw | ConvertFrom-Json; $o.Nota = $n.Nota; $o.Faixa = $n.Faixa; $o.NotaData = $n.Data } catch { } }
     $at = Get-ScheduledTask -TaskName 'WTS Suite - Alertas' -TaskPath '\WTS Suite\' -ErrorAction SilentlyContinue
     $o.AlertTask = if ($at) { "$($at.State)" } else { '' }
+    # Status do agendamento coletado aqui (fora da thread da janela) para nao travar a tela a cada 15 s
+    $st = Get-ScheduledTask -TaskName 'WTS Suite - Diagnostico e limpeza' -TaskPath '\WTS Suite\' -ErrorAction SilentlyContinue
+    if ($st) {
+        $si = Get-ScheduledTaskInfo -InputObject $st -ErrorAction SilentlyContinue
+        $sr = if ($si.LastTaskResult -eq 0) { 'ok' } elseif ($si.LastTaskResult -eq 267011) { 'ainda nao rodou' } else { "codigo $($si.LastTaskResult)" }
+        $o.Schedule = "{0}; ultima: {1} ({2}); proxima: {3}" -f $st.State, $si.LastRunTime, $sr, $si.NextRunTime
+    }
     $o.AlertOn = $false
     $cf = Join-Path $env:ProgramData 'WTS_Suite\WTS_Suite.config.json'
     if (Test-Path $cf) { try { $o.AlertOn = [bool]((Get-Content $cf -Raw | ConvertFrom-Json).Alertas.Ativo) } catch { } }
@@ -502,17 +1006,36 @@ $Pages = [ordered]@{}
 $Cards = @{}
 
 function New-Card {
-    param([string]$Key, [string]$Title)
+    # Cartao de indicador: faixa de status a esquerda, icone, titulo, valor e detalhe
+    param([string]$Key, [string]$Title, [int]$Glyph = 0)
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush '#161B22'; $b.BorderBrush = Get-Brush '#30363D'; $b.BorderThickness = '1'
-    $b.CornerRadius = '10'; $b.Padding = '16,12'; $b.Margin = '0,0,12,12'
+    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.BorderSoft; $b.BorderThickness = '1'
+    $b.CornerRadius = '10'; $b.Margin = '0,0,14,14'; $b.MinHeight = 112
+    $g = New-Object System.Windows.Controls.Grid
+    $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = '4'
+    $c1 = New-Object System.Windows.Controls.ColumnDefinition
+    [void]$g.ColumnDefinitions.Add($c0); [void]$g.ColumnDefinitions.Add($c1)
+    $bar = New-Object System.Windows.Controls.Border
+    $bar.CornerRadius = '10,0,0,10'; $bar.Background = Get-Brush $C.Border
+    [void]$g.Children.Add($bar)
     $sp = New-Object System.Windows.Controls.StackPanel
-    $t = New-TB $Title.ToUpper() 11 '#8B949E' -Bold
-    $v = New-TB '...' 26 '#E6EDF3' -Bold -Margin '0,4,0,0'
-    $s = New-TB '' 12 '#8B949E'
-    [void]$sp.Children.Add($t); [void]$sp.Children.Add($v); [void]$sp.Children.Add($s)
-    $b.Child = $sp
-    $Cards[$Key] = @{ Value = $v; Sub = $s; Border = $b }
+    $sp.Margin = '16,14,14,12'
+    [System.Windows.Controls.Grid]::SetColumn($sp, 1)
+    $hd = New-Object System.Windows.Controls.DockPanel
+    if ($HasIconFont -and $Glyph) {
+        $ic = New-TB ([string][char]$Glyph) 15 $C.TextFaint
+        $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
+        [System.Windows.Controls.DockPanel]::SetDock($ic, 'Right')
+        [void]$hd.Children.Add($ic)
+    }
+    $t = New-TB $Title.ToUpper() 10.5 $C.TextDim -Bold
+    [void]$hd.Children.Add($t)
+    $v = New-TB '...' 27 $C.TextStrong -Bold -Margin '0,6,0,0'
+    $s = New-TB '' 11.5 $C.TextDim -Margin '0,2,0,0'
+    [void]$sp.Children.Add($hd); [void]$sp.Children.Add($v); [void]$sp.Children.Add($s)
+    [void]$g.Children.Add($sp)
+    $b.Child = $g
+    $Cards[$Key] = @{ Value = $v; Sub = $s; Border = $b; Bar = $bar }
     return $b
 }
 
@@ -520,8 +1043,10 @@ function Set-Card {
     param([string]$Key, [string]$Value, [string]$Sub, [string]$Level = 'ok')
     $c = $Cards[$Key]; if (-not $c) { return }
     $c.Value.Text = $Value; $c.Sub.Text = $Sub
-    $col = switch ($Level) { 'ok' { '#3FB950' } 'warn' { '#D29922' } 'crit' { '#F85149' } default { '#E6EDF3' } }
+    $c.Value.FontSize = $(if ($Value.Length -gt 10) { 19 } else { 27 })
+    $col = switch ($Level) { 'ok' { $C.Ok } 'warn' { $C.Warn } 'crit' { $C.Crit } default { $C.TextStrong } }
     $c.Value.Foreground = Get-Brush $col
+    $c.Bar.Background = Get-Brush $(switch ($Level) { 'ok' { $C.Ok } 'warn' { $C.Warn } 'crit' { $C.Crit } default { $C.Accent } })
 }
 
 # ---------- PAINEL ----------
@@ -530,20 +1055,20 @@ function Build-PageDashboard {
     $grid = New-Object System.Windows.Controls.Primitives.UniformGrid
     $grid.Columns = 5
     $script:UpdBanner = New-Object System.Windows.Controls.Border
-    $script:UpdBanner.Background = Get-Brush '#0C2D6B'; $script:UpdBanner.BorderBrush = Get-Brush '#1F6FEB'; $script:UpdBanner.BorderThickness = '1'
+    $script:UpdBanner.Background = Get-Brush $C.AccentSoft; $script:UpdBanner.BorderBrush = Get-Brush $C.AccentDeep; $script:UpdBanner.BorderThickness = '1'
     $script:UpdBanner.CornerRadius = '8'; $script:UpdBanner.Padding = '14,8'; $script:UpdBanner.Margin = '0,0,0,12'; $script:UpdBanner.Visibility = 'Collapsed'
     $ub = New-Object System.Windows.Controls.DockPanel
     $ubBtn = New-ActionButton 'Atualizar' 'upd_apply' 'Primary'
     $ubBtn.Margin = '0'
     [System.Windows.Controls.DockPanel]::SetDock($ubBtn, 'Right')
     [void]$ub.Children.Add($ubBtn)
-    $script:UpdText = New-TB '' 13 '#E6EDF3' -Margin '0,6,0,0'
+    $script:UpdText = New-TB '' 13 $C.TextStrong -Margin '0,6,0,0'
     [void]$ub.Children.Add($script:UpdText)
     $script:UpdBanner.Child = $ub
     [void]$root.Children.Add($script:UpdBanner)
-    foreach ($c in @(@('cpu', 'CPU'), @('ram', 'Memoria'), @('commit', 'Commit (memoria virtual)'), @('disk', 'Disco do sistema'), @('nota', 'Nota de saude'),
-                     @('sess', 'Sessoes'), @('reboot', 'Reboot pendente'), @('uptime', 'Ligado ha'), @('plat', 'Plataforma'), @('alert', 'Alertas'))) {
-        [void]$grid.Children.Add((New-Card $c[0] $c[1]))
+    foreach ($c in @(@('cpu', 'Processador', 0xE9D9), @('ram', 'Memoria', 0xE964), @('commit', 'Memoria virtual', 0xE8B7), @('disk', 'Disco do sistema', 0xEDA2), @('nota', 'Nota de saude', 0xE9F9),
+                     @('sess', 'Sessoes RDP', 0xE716), @('reboot', 'Reboot pendente', 0xE777), @('uptime', 'Ligado ha', 0xE823), @('plat', 'Plataforma', 0xE7F4), @('alert', 'Alertas', 0xEA8F))) {
+        [void]$grid.Children.Add((New-Card $c[0] $c[1] $c[2]))
     }
     [void]$root.Children.Add($grid)
 
@@ -557,7 +1082,7 @@ function Build-PageDashboard {
     [void]$root.Children.Add($s.Border)
 
     $s2 = New-Section 'Situacao' ''
-    $script:DashInfo = New-TB 'Coletando...' 13 '#C9D1D9'
+    $script:DashInfo = New-TB 'Coletando...' 13 $C.Text
     [void]$s2.Panel.Children.Add($script:DashInfo)
     [void]$root.Children.Add($s2.Border)
     return $root
@@ -567,11 +1092,13 @@ function Update-Dashboard {
     $d = $script:Dash
     if (-not $d) { return }
     if ($d.Error) { $script:DashInfo.Text = "Falha na coleta: $($d.Error)"; return }
-    $UI.TxtServer.Text = "$($d.Host)  |  $($d.OS)  |  $($d.Domain)  |  $($d.Cores) vCPU, $($d.RamTotal) GB RAM"
+    $UI.TxtStatusLeft.Text = "$BrandName  -  WTS Suite $LocalVersion   |   $($d.Host)  -  $($d.OS)  -  $($d.Domain)  -  $($d.Cores) vCPU, $($d.RamTotal) GB RAM   |   operador: $env:USERDOMAIN\$env:USERNAME"
+    $UI.TxtHostChip.Text = "$($d.Host)"
+    $UI.TxtHostChip.ToolTip = "$($d.OS)`n$($d.Domain)`n$($d.Cores) vCPU, $($d.RamTotal) GB RAM"
     Set-Card 'cpu' "$($d.CPU)%" "$($d.Cores) vCPU" $(if ($d.CPU -gt 85) { 'crit' } elseif ($d.CPU -gt 65) { 'warn' } else { 'ok' })
     Set-Card 'ram' "$($d.RamPct)%" "$($d.RamFree) GB livres de $($d.RamTotal) GB" $(if ($d.RamPct -gt 90) { 'crit' } elseif ($d.RamPct -gt 80) { 'warn' } else { 'ok' })
-    Set-Card 'commit' $(if ($null -ne $d.Commit) { "$($d.Commit)%" } else { 'n/d' }) 'acima de 90% os programas comecam a falhar' $(if ($d.Commit -gt 90) { 'crit' } elseif ($d.Commit -gt 80) { 'warn' } else { 'ok' })
-    Set-Card 'disk' "$($d.DiskFree) GB" ("{0}% livre de {1} GB | latencia {2} ms" -f $d.DiskPct, $d.DiskSize, $d.DiskLat) $(if ($d.DiskPct -lt 10) { 'crit' } elseif ($d.DiskPct -lt 15 -or $d.DiskLat -gt 20) { 'warn' } else { 'ok' })
+    Set-Card 'commit' $(if ($null -ne $d.Commit) { "$($d.Commit)%" } else { 'n/d' }) 'acima de 90% os programas comecam a falhar' $(if ($null -eq $d.Commit) { 'neutral' } elseif ($d.Commit -gt 90) { 'crit' } elseif ($d.Commit -gt 80) { 'warn' } else { 'ok' })
+    Set-Card 'disk' "$($d.DiskFree) GB" ("{0}% livre de {1} GB  |  latencia {2}" -f $d.DiskPct, $d.DiskSize, $(if ($null -ne $d.DiskLat) { "$($d.DiskLat) ms" } else { 'n/d' })) $(if ($d.DiskPct -lt 10) { 'crit' } elseif ($d.DiskPct -lt 15 -or $d.DiskLat -gt 20) { 'warn' } else { 'ok' })
     Set-Card 'sess' "$($d.SessAct)" "ativas  |  $($d.SessDisc) desconectadas" $(if ($d.SessDisc -gt 10) { 'warn' } else { 'neutral' })
     Set-Card 'reboot' $(if ($d.Pending) { 'SIM' } else { 'Nao' }) $(if ($d.Pending) { $d.Pending } else { 'nenhuma pendencia' }) $(if ($d.Pending) { 'warn' } else { 'ok' })
     Set-Card 'uptime' "$($d.UptimeDays) d" 'desde o ultimo boot' $(if ($d.UptimeDays -gt 35) { 'warn' } else { 'neutral' })
@@ -579,7 +1106,7 @@ function Update-Dashboard {
     else { Set-Card 'nota' '--' 'rode o diagnostico completo' 'neutral' }
     Set-Card 'alert' $(if ($d.AlertOn) { 'Ligados' } else { 'Desligados' }) $(if ($d.AlertTask) { "tarefa: $($d.AlertTask)" } else { 'sem tarefa (Configuracoes)' }) $(if ($d.AlertOn -and $d.AlertTask) { 'ok' } else { 'neutral' })
     Set-Card 'plat' $d.Platform $(if ($d.WinThor -gt 0) { "WinThor: $($d.WinThor) processo(s)" } else { '' }) 'neutral'
-    $lines = @("Ultima otimizacao aplicada: $($d.LastOpt)", "Agendamento: $(Get-ScheduleStatusText)")
+    $lines = @("Ultima otimizacao aplicada: $($d.LastOpt)", "Agendamento: $(if ($d.Schedule) { $d.Schedule } else { 'nenhum' })")
     if ($d.Pending) { $lines += "Ha reboot pendente ($($d.Pending)). Programe fora do expediente." }
     if ($d.SessDisc -gt 0) { $lines += "$($d.SessDisc) sessao(oes) desconectada(s) ocupando memoria. Veja a pagina Sessoes." }
     if ($d.UptimeDays -gt 35) { $lines += "Servidor ligado ha $($d.UptimeDays) dias." }
@@ -678,6 +1205,18 @@ function Get-SelectedRow {
     return $r
 }
 
+$script:MySessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+function Test-SessionTarget {
+    # Bloqueia a propria sessao e a sessao 0, e confere que o ID ainda e do mesmo usuario (o Windows reaproveita IDs)
+    param($Row, [string]$Verb)
+    $sid = [int]$Row.Sessao
+    if ($sid -lt 1) { Show-Msg "Sessao $sid e de servicos do Windows. $Verb bloqueado." 'Warning'; return $false }
+    if ($sid -eq $script:MySessionId) { Show-Msg "A sessao $sid e a SUA. $Verb derrubaria a sua propria conexao. Bloqueado." 'Warning'; return $false }
+    $now = Get-SessionMapGui
+    if (-not $now.ContainsKey($sid) -or $now[$sid].User -ne $Row.Usuario) { Show-Msg "A sessao $sid mudou (usuario saiu ou o ID foi reaproveitado). Atualize a lista." 'Warning'; Refresh-Sessions; return $false }
+    return $true
+}
+
 function Build-PageSessions {
     $root = New-Object System.Windows.Controls.StackPanel
     $s = New-Section 'Sessoes e processos' 'Consumo por usuario em tempo real. Mensagem, desconexao, logoff e encerrar processo sempre pedem confirmacao.'
@@ -704,7 +1243,7 @@ function Build-PageSessions {
     [void]$s.Panel.Children.Add($row)
     $script:SessGrid = New-Grid 420
     [void]$s.Panel.Children.Add($script:SessGrid)
-    $script:SessStatus = New-TB '' 11 '#8B949E' -Margin '0,0,0,8'
+    $script:SessStatus = New-TB '' 11 $C.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:SessStatus)
 
     $act = New-Row
@@ -724,7 +1263,7 @@ function Build-PageSessions {
     }))
     [void]$act.Children.Add((New-PlainButton 'Desconectar' {
         $r = Get-SelectedRow; if (-not $r) { return }
-        if (-not $r.Usuario -or $r.Sessao -lt 1) { return }
+        if (-not $r.Usuario -or -not (Test-SessionTarget $r 'Desconectar')) { return }
         if (-not (Ask-YesNo "Desconectar $($r.Usuario) (sessao $($r.Sessao))?`n`nA sessao continua aberta no servidor (programas seguem rodando). O usuario reconecta normalmente.")) { return }
         & tsdiscon.exe $r.Sessao 2>&1 | Out-Null
         Write-GuiAction "Sessao $($r.Sessao) de $($r.Usuario) desconectada" 'Yellow'
@@ -732,8 +1271,9 @@ function Build-PageSessions {
     }))
     [void]$act.Children.Add((New-PlainButton 'Fazer logoff' {
         $r = Get-SelectedRow; if (-not $r) { return }
-        if ($r.Sessao -lt 1) { return }
+        if (-not (Test-SessionTarget $r 'Logoff')) { return }
         if (-not (Ask-Typed 'LOGOFF' "Fazer LOGOFF de $($r.Usuario) (sessao $($r.Sessao))?`nTudo que nao foi salvo nos programas dele sera PERDIDO.")) { Write-GuiAction 'Logoff cancelado' 'DarkGray'; return }
+        if (-not (Test-SessionTarget $r 'Logoff')) { return }
         & logoff.exe $r.Sessao 2>&1 | Out-Null
         Write-GuiAction "LOGOFF da sessao $($r.Sessao) de $($r.Usuario)" 'Yellow'
         Refresh-Sessions
@@ -743,8 +1283,9 @@ function Build-PageSessions {
         if (-not $r.PID) { Show-Msg 'Escolha a visao "Processos" ou "rdpclip" e selecione um processo.' 'Warning'; return }
         $p = Get-Process -Id $r.PID -ErrorAction SilentlyContinue
         if (-not $p) { Show-Msg 'O processo ja nao existe.'; return }
-        $critical = @('csrss', 'winlogon', 'lsass', 'services', 'smss', 'wininit', 'svchost', 'explorer', 'spoolsv', 'dwm', 'LogonUI', 'System', 'Idle', 'rdpinit', 'rdpshell')
-        if ($critical -contains $p.ProcessName) { Show-Msg "$($p.ProcessName) e processo do sistema ou da sessao. Encerrar derruba a sessao ou o servidor. Bloqueado." 'Error'; return }
+        $critical = @('csrss', 'winlogon', 'lsass', 'services', 'smss', 'wininit', 'svchost', 'explorer', 'spoolsv', 'dwm', 'LogonUI', 'System', 'Idle', 'rdpinit', 'rdpshell',
+                      'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'RuntimeBroker', 'Registry', 'MemCompression')
+        if ($critical -contains $p.ProcessName -or $p.ProcessName -like 'TSplus*' -or ($p.SessionId -eq $script:MySessionId -and $p.Id -eq $PID)) { Show-Msg "$($p.ProcessName) e processo do sistema ou da sessao. Encerrar derruba a sessao ou o servidor. Bloqueado." 'Error'; return }
         $eff = if ($p.ProcessName -eq 'rdpclip') { 'O clipboard deste usuario para ate ele reconectar. A sessao NAO cai.' } else { 'O usuario perde o que nao salvou neste programa.' }
         if (-not (Ask-Typed 'ENCERRAR' "Encerrar $($p.ProcessName) (PID $($p.Id)) de $($r.Usuario)?`n$eff")) { return }
         try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; Write-GuiAction "Processo $($p.ProcessName) PID $($p.Id) de $($r.Usuario) encerrado" 'Yellow' } catch { Show-Msg $_.Exception.Message 'Error' }
@@ -842,7 +1383,7 @@ function Build-PageOptimize {
         [void]$row.Children.Add($rb)
     }
     [void]$s.Panel.Children.Add($row)
-    $script:OptDesc = New-TB '' 12 '#58A6FF' -Margin '0,10,0,6'
+    $script:OptDesc = New-TB '' 12 $C.Accent -Margin '0,10,0,6'
     [void]$s.Panel.Children.Add($script:OptDesc)
     [void]$root.Children.Add($s.Border)
 
@@ -861,9 +1402,9 @@ function Build-PageOptimize {
     # Instaladores deixados na pasta da suite (virt-viewer*.msi e virtio-win-guest-tools*.exe)
     $script:InstChecks = @{}
     $inst = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'virt-viewer*.msi' -or $_.Name -like 'virtio-win-guest-tools*.exe' } | Sort-Object Name)
-    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 '#E6EDF3' -Bold -Margin '0,10,0,2'))
+    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 $C.TextStrong -Bold -Margin '0,10,0,2'))
     if ($inst.Count -eq 0) {
-        [void]$s2.Panel.Children.Add((New-TB "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." 11 '#8B949E' -Margin '0,0,0,8'))
+        [void]$s2.Panel.Children.Add((New-Hint "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." '0,0,0,8'))
     } else {
         foreach ($f in $inst) {
             $txt = if ($f.Extension -eq '.msi') { "Instalar $($f.Name)  (imediato; nao derruba sessoes)" } else { "Instalar $($f.Name)  (drivers VirtIO: a placa de rede reinicia e o RDP CAI por segundos; so instala SEM usuarios conectados; reboot recomendado depois)" }
@@ -871,14 +1412,14 @@ function Build-PageOptimize {
             $script:InstChecks[$f.Name] = $c
             [void]$s2.Panel.Children.Add($c)
         }
-        [void]$s2.Panel.Children.Add((New-TB 'Os marcados sao instalados ao final do Aplicar. No Simular, aparecem como "Oferecer".' 11 '#8B949E' -Margin '0,0,0,8'))
+        [void]$s2.Panel.Children.Add((New-Hint 'Os marcados sao instalados ao final do Aplicar. No Simular, aparecem como "Oferecer".' '0,0,0,8'))
     }
     $row2 = New-Row
     [void]$row2.Children.Add((New-ActionButton 'Simular (nao altera nada)' 'opt_sim' 'Act'))
     [void]$row2.Children.Add((New-ActionButton 'Aplicar otimizacao' 'opt_apply' 'Primary'))
     [void]$s2.Panel.Children.Add($row2)
-    [void]$s2.Panel.Children.Add((New-TB 'Isolamento dos drivers Tipo 3: o mesmo que Gerenciamento de Impressao > Drivers > Definir isolamento > Isolado. A suite nao reinicia o Spooler; para valer na hora, use Reparos > Reiniciar o Spooler (confirmacao digitada).' 11 '#8B949E' -Margin '0,0,0,4'))
-    [void]$s2.Panel.Children.Add((New-TB 'Ao aplicar: backup de tudo em C:\Logs\WTS_Backup (desfaz em Ferramentas > Rollback) e medicao antes x depois no relatorio.' 11 '#8B949E' -Margin '0,0,0,6'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Isolamento dos drivers Tipo 3: o mesmo que Gerenciamento de Impressao > Drivers > Definir isolamento > Isolado. A suite nao reinicia o Spooler; para valer na hora, use Reparos > Reiniciar o Spooler (confirmacao digitada).' '0,0,0,4'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Ao aplicar: backup de tudo em C:\Logs\WTS_Backup (desfaz em Ferramentas > Rollback) e medicao antes x depois no relatorio.' '0,0,0,6'))
     [void]$root.Children.Add($s2.Border)
     return $root
 }
@@ -896,7 +1437,7 @@ function Build-PageHeap {
     [void]$s.Panel.Children.Add($row)
     $script:HeapTs = New-Check 'TSplus: remover do config.ini as linhas antigas HighDensityMode/UseLightShell (com backup)' $false
     [void]$s.Panel.Children.Add($script:HeapTs)
-    $script:HeapRec = New-TB '' 12 '#58A6FF' -Margin '0,8,0,8'
+    $script:HeapRec = New-TB '' 12 $C.Accent -Margin '0,8,0,8'
     [void]$s.Panel.Children.Add($script:HeapRec)
     $row2 = New-Row
     [void]$row2.Children.Add((New-PlainButton 'Usar valores recomendados' {
@@ -965,7 +1506,7 @@ function Build-PageRepair {
     [void]$rS2.Children.Add((New-ActionButton 'Instalar vigia (a cada 5 min)' 'stor_watch'))
     [void]$rS2.Children.Add((New-ActionButton 'Remover vigia' 'stor_unwatch'))
     [void]$sS.Panel.Children.Add($rS2)
-    [void]$sS.Panel.Children.Add((New-TB 'O vigia roda como SYSTEM a partir de C:\ProgramData\WTS_Suite (pasta protegida) e so encerra o StorSvc se ele estiver em processo proprio. Log: C:\Logs\Vigia-StorSvc.log.' 11 '#8B949E' -Margin '0,0,0,6'))
+    [void]$sS.Panel.Children.Add((New-Hint 'O vigia roda como SYSTEM a partir de C:\ProgramData\WTS_Suite (pasta protegida) e so encerra o StorSvc se ele estiver em processo proprio. Log: C:\Logs\Vigia-StorSvc.log.' '0,0,0,6'))
     [void]$root.Children.Add($sS.Border)
 
     $s4 = New-Section 'Acoes de alto impacto' 'Pedem confirmacao digitada.'
@@ -1004,7 +1545,7 @@ function Build-PageDomain {
     [void]$r3.Children.Add((New-ActionButton 'Aplicar DNS' 'dom_dns' 'Primary'))
     [void]$s2.Panel.Children.Add($r3)
     [void]$root.Children.Add($s2.Border)
-    [void]$root.Children.Add((New-TB 'Re-ingressar no dominio exige reboot e nao esta aqui de proposito. Se canal seguro + senha nao resolverem, faca em janela de manutencao.' 11 '#8B949E'))
+    [void]$root.Children.Add((New-Hint 'Re-ingressar no dominio exige reboot e nao esta aqui de proposito. Se canal seguro + senha nao resolverem, faca em janela de manutencao.' '0,0,0,6'))
     return $root
 }
 
@@ -1069,7 +1610,7 @@ function Build-PageProfiles {
     [void]$s.Panel.Children.Add($r)
     $script:ProfGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:ProfGrid)
-    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para varias) e clique em Excluir.' 11 '#8B949E' -Margin '0,0,0,8'
+    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para varias) e clique em Excluir.' 11 $C.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:ProfInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Excluir selecionados' 'prof_delete' 'Danger'))
@@ -1095,7 +1636,7 @@ function Load-Backups {
         $item = New-Object System.Windows.Controls.ListBoxItem
         $item.Content = ("{0}    {1} alteracao(oes)    {2}" -f $f.LastWriteTime.ToString('dd/MM/yyyy HH:mm'), $n, $f.Name)
         $item.Tag = $f.FullName
-        $item.Foreground = Get-Brush '#C9D1D9'
+        $item.Foreground = Get-Brush $C.Text
         [void]$script:BkList.Items.Add($item)
     }
 }
@@ -1119,7 +1660,7 @@ function Build-PageTools {
     [void]$r2.Children.Add((New-ActionButton 'Remover agendamento' 'sch_remove'))
     [void]$r2.Children.Add((New-PlainButton 'Ver status' { $script:SchStatus.Text = Get-ScheduleStatusText }))
     [void]$s.Panel.Children.Add($r2)
-    $script:SchStatus = New-TB (Get-ScheduleStatusText) 12 '#8B949E' -Margin '0,0,0,8'
+    $script:SchStatus = New-TB (Get-ScheduleStatusText) 12 $C.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:SchStatus)
     [void]$root.Children.Add($s.Border)
 
@@ -1136,7 +1677,7 @@ function Build-PageTools {
 
     $s3 = New-Section 'Rollback' 'Cada otimizacao, troca de DNS ou liberacao de RDP gera um backup. Desfazer volta exatamente aos valores anteriores (NTFS, heap e Fair Share voltam a valer apos reboot).'
     $script:BkList = New-Object System.Windows.Controls.ListBox
-    $script:BkList.MaxHeight = 200; $script:BkList.Background = Get-Brush '#0D1117'; $script:BkList.BorderBrush = Get-Brush '#30363D'; $script:BkList.Margin = '0,0,0,10'
+    $script:BkList.MaxHeight = 200; $script:BkList.Background = Get-Brush $C.Bg; $script:BkList.BorderBrush = Get-Brush $C.Border; $script:BkList.Margin = '0,0,0,10'
     [void]$s3.Panel.Children.Add($script:BkList)
     $r4 = New-Row
     [void]$r4.Children.Add((New-PlainButton 'Atualizar lista' { Load-Backups }))
@@ -1180,17 +1721,17 @@ function New-TrendChart {
     param($Rows, [string]$Field, [string]$Title, [string]$Unit = '', $Threshold = $null, [string]$ThresholdLabel = '', [double]$FixedMax = 0)
     $pts = @($Rows | Where-Object { $null -ne $_[$Field] })
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush '#161B22'; $b.BorderBrush = Get-Brush '#30363D'; $b.BorderThickness = '1'
+    $b.Background = Get-Brush $C.Surface; $b.BorderBrush = Get-Brush $C.Border; $b.BorderThickness = '1'
     $b.CornerRadius = '8'; $b.Padding = '12,10'; $b.Margin = '0,0,12,12'
     $sp = New-Object System.Windows.Controls.StackPanel
     $b.Child = $sp
     $head = New-Object System.Windows.Controls.DockPanel
-    $cur = New-TB $(if ($pts.Count) { "atual: {0}{1}" -f [Math]::Round([double]$pts[-1][$Field], 1), $Unit } else { '' }) 12 '#8B949E'
+    $cur = New-TB $(if ($pts.Count) { "atual: {0}{1}" -f [Math]::Round([double]$pts[-1][$Field], 1), $Unit } else { '' }) 12 $C.TextDim
     [System.Windows.Controls.DockPanel]::SetDock($cur, 'Right')
     [void]$head.Children.Add($cur)
-    [void]$head.Children.Add((New-TB $Title 13 '#E6EDF3' -Bold))
+    [void]$head.Children.Add((New-TB $Title 13 $C.TextStrong -Bold))
     [void]$sp.Children.Add($head)
-    $hover = New-TB ' ' 11 '#8B949E' -Margin '0,2,0,2'
+    $hover = New-TB ' ' 11 $C.TextDim -Margin '0,2,0,2'
     [void]$sp.Children.Add($hover)
     $W = 330; $H = 130; $L = 34; $T = 6; $B = 18
     $cv = New-Object System.Windows.Controls.Canvas
@@ -1207,24 +1748,24 @@ function New-TrendChart {
     foreach ($f in 0, 0.5, 1) {
         $y = $T + $ph - $f * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush '#21262D'; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $C.Raised; $ln.StrokeThickness = 1
         [void]$cv.Children.Add($ln)
-        $lb = New-TB ([string][Math]::Round($max * $f)) 10 '#8B949E'
+        $lb = New-TB ([string][Math]::Round($max * $f)) 10 $C.TextDim
         [System.Windows.Controls.Canvas]::SetLeft($lb, 0); [System.Windows.Controls.Canvas]::SetTop($lb, $y - 7)
         [void]$cv.Children.Add($lb)
     }
     if ($null -ne $Threshold) {
         $y = $T + $ph - [Math]::Min(1, [double]$Threshold / $max) * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush '#D29922'; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $C.Warn; $ln.StrokeThickness = 1
         $ln.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse('4 3')
         [void]$cv.Children.Add($ln)
-        $lb = New-TB $ThresholdLabel 10 '#8B949E'
+        $lb = New-TB $ThresholdLabel 10 $C.TextDim
         [System.Windows.Controls.Canvas]::SetRight($lb, 6); [System.Windows.Controls.Canvas]::SetTop($lb, [Math]::Max(0, $y - 15))
         [void]$cv.Children.Add($lb)
     }
     $pl = New-Object System.Windows.Shapes.Polyline
-    $pl.Stroke = Get-Brush '#58A6FF'; $pl.StrokeThickness = 2; $pl.StrokeLineJoin = 'Round'
+    $pl.Stroke = Get-Brush $C.Accent; $pl.StrokeThickness = 2; $pl.StrokeLineJoin = 'Round'
     $xs = New-Object 'System.Collections.Generic.List[double]'
     $pc = New-Object System.Windows.Media.PointCollection
     for ($i = 0; $i -lt $pts.Count; $i++) {
@@ -1235,13 +1776,13 @@ function New-TrendChart {
     $pl.Points = $pc
     [void]$cv.Children.Add($pl)
     $mk = New-Object System.Windows.Shapes.Ellipse
-    $mk.Width = 8; $mk.Height = 8; $mk.Fill = Get-Brush '#58A6FF'; $mk.Stroke = Get-Brush '#161B22'; $mk.StrokeThickness = 2
+    $mk.Width = 8; $mk.Height = 8; $mk.Fill = Get-Brush $C.Accent; $mk.Stroke = Get-Brush $C.Surface; $mk.StrokeThickness = 2
     [System.Windows.Controls.Canvas]::SetLeft($mk, $pc[$pc.Count - 1].X - 4); [System.Windows.Controls.Canvas]::SetTop($mk, $pc[$pc.Count - 1].Y - 4)
     [void]$cv.Children.Add($mk)
-    $d0 = New-TB $pts[0].Data.ToString('dd/MM') 10 '#8B949E'
+    $d0 = New-TB $pts[0].Data.ToString('dd/MM') 10 $C.TextDim
     [System.Windows.Controls.Canvas]::SetLeft($d0, $L); [System.Windows.Controls.Canvas]::SetTop($d0, $H - 14)
     [void]$cv.Children.Add($d0)
-    $d1 = New-TB $pts[-1].Data.ToString('dd/MM HH:mm') 10 '#8B949E'
+    $d1 = New-TB $pts[-1].Data.ToString('dd/MM HH:mm') 10 $C.TextDim
     [System.Windows.Controls.Canvas]::SetRight($d1, 4); [System.Windows.Controls.Canvas]::SetTop($d1, $H - 14)
     [void]$cv.Children.Add($d1)
     $cv.Tag = @{ Xs = $xs; Pc = $pc; Pts = $pts; Vals = $vals; Hover = $hover; Marker = $mk; Unit = $Unit }
@@ -1279,7 +1820,7 @@ function Update-ScoreView {
     if (Test-Path -LiteralPath $ScoreFile) {
         try {
             $n = Get-Content -LiteralPath $ScoreFile -Raw | ConvertFrom-Json
-            $col = switch ($n.Faixa) { 'Excelente' { '#3FB950' } 'Bom' { '#3FB950' } 'Atencao' { '#D29922' } default { '#F85149' } }
+            $col = switch ($n.Faixa) { 'Excelente' { $C.Ok } 'Bom' { $C.Ok } 'Atencao' { $C.Warn } default { $C.Crit } }
             $script:ScoreBig.Text = "$($n.Nota)"; $script:ScoreBig.Foreground = Get-Brush $col
             $script:ScoreTxt.Text = "$($n.Faixa)  |  calculada em $($n.Data)  |  $($n.Criticos) critico(s), $($n.Alertas) alerta(s)"
         } catch { }
@@ -1290,16 +1831,16 @@ function Build-PageHealth {
     $root = New-Object System.Windows.Controls.StackPanel
     $s = New-Section 'Nota de saude (0 a 100)' 'Parte de 100 e desconta pontos por itens criticos e de atencao do diagnostico e por uso alto de recursos. O detalhe do calculo sai no relatorio.'
     $row = New-Row
-    $script:ScoreBig = New-TB '--' 44 '#E6EDF3' -Bold -Margin '0,0,22,0'
+    $script:ScoreBig = New-TB '--' 44 $C.TextStrong -Bold -Margin '0,0,22,0'
     [void]$row.Children.Add($script:ScoreBig)
-    $script:ScoreTxt = New-TB '' 13 '#C9D1D9' -Margin '0,22,0,0'
+    $script:ScoreTxt = New-TB '' 13 $C.Text -Margin '0,22,0,0'
     [void]$row.Children.Add($script:ScoreTxt)
     [void]$s.Panel.Children.Add($row)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Gerar relatorio para o cliente' 'client_report' 'Primary' 'Roda o diagnostico, calcula a nota e gera um HTML claro, com logo, pronto para imprimir em PDF'))
     [void]$r2.Children.Add((New-ActionButton 'Recalcular (diagnostico completo)' 'diag_full'))
     [void]$s.Panel.Children.Add($r2)
-    [void]$s.Panel.Children.Add((New-TB 'Logo, nome da empresa e do cliente: pagina Configuracoes. No relatorio, use o botao "Imprimir / salvar em PDF".' 11 '#8B949E' -Margin '0,0,0,6'))
+    [void]$s.Panel.Children.Add((New-Hint 'Logo, nome da empresa e do cliente: pagina Configuracoes. No relatorio, use o botao "Imprimir / salvar em PDF".' '0,0,0,6'))
     [void]$root.Children.Add($s.Border)
 
     $s2 = New-Section 'Tendencia' 'Uma linha por indicador. Linha tracejada = limite dos alertas. Passe o mouse sobre o grafico para ver cada coleta.'
@@ -1315,7 +1856,7 @@ function Build-PageHealth {
     [void]$s2.Panel.Children.Add($r3)
     $script:TrendGrid = New-Object System.Windows.Controls.WrapPanel
     [void]$s2.Panel.Children.Add($script:TrendGrid)
-    $script:TrendInfo = New-TB '' 11 '#8B949E' -Margin '0,0,0,6'
+    $script:TrendInfo = New-TB '' 11 $C.TextDim -Margin '0,0,0,6'
     [void]$s2.Panel.Children.Add($script:TrendInfo)
     [void]$root.Children.Add($s2.Border)
     return $root
@@ -1330,7 +1871,7 @@ function Build-PageAv {
     [void]$s.Panel.Children.Add($r)
     $script:AvGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:AvGrid)
-    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True ja estao no Defender.' 11 '#8B949E' -Margin '0,0,0,8'
+    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True ja estao no Defender.' 11 $C.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:AvInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Aplicar selecionadas no Defender' 'av_apply' 'Danger'))
@@ -1373,8 +1914,8 @@ function Add-CfgCheck {
 function Build-PageConfig {
     $c = Load-ConfigGui
     $root = New-Object System.Windows.Controls.StackPanel
-    if (-not $c) { [void]$root.Children.Add((New-TB 'Nao foi possivel ler a configuracao. Veja o log.' 13 '#F85149')); return $root }
-    [void]$root.Children.Add((New-TB "Arquivo: $env:ProgramData\WTS_Suite\WTS_Suite.config.json (acesso so Administradores e SYSTEM). Nenhuma senha fica no arquivo nem no script." 11 '#8B949E' -Margin '0,0,0,10'))
+    if (-not $c) { [void]$root.Children.Add((New-TB 'Nao foi possivel ler a configuracao. Veja o log.' 13 $C.Crit)); return $root }
+    [void]$root.Children.Add((New-Hint "Arquivo: $env:ProgramData\WTS_Suite\WTS_Suite.config.json (acesso so Administradores e SYSTEM). Nenhuma senha fica no arquivo nem no script." '0,0,0,10'))
 
     $s = New-Section 'Empresa e relatorio para o cliente' 'Aparecem no cabecalho e no rodape do relatorio. Logo: PNG, JPG ou SVG ate 2 MB (fica embutido no HTML).'
     $r = New-Row
@@ -1428,7 +1969,7 @@ function Build-PageConfig {
     [void]$r8.Children.Add((New-ActionButton 'Criar/atualizar tarefa de alertas' 'alert_task' 'Primary'))
     [void]$r8.Children.Add((New-ActionButton 'Remover tarefa de alertas' 'alert_remove'))
     [void]$s2.Panel.Children.Add($r8)
-    [void]$s2.Panel.Children.Add((New-TB 'Salve a configuracao antes de testar ou criar a tarefa. Teams: crie no canal um fluxo do Workflows "Enviar alertas de webhook para um canal" e cole a URL.' 11 '#8B949E' -Margin '0,0,0,6'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Salve a configuracao antes de testar ou criar a tarefa. Teams: crie no canal um fluxo do Workflows "Enviar alertas de webhook para um canal" e cole a URL.' '0,0,0,6'))
     [void]$root.Children.Add($s2.Border)
 
     $u = $c.Atualizacao
@@ -1684,27 +2225,29 @@ function Invoke-ActionKey {
 # ------------------------------------------------------------------------------
 # Navegacao
 # ------------------------------------------------------------------------------
+# Grupo, titulo, icone (Segoe MDL2), descricao exibida no cabecalho e construtor da pagina
 $NavItems = [ordered]@{
-    dash     = @('Painel', { Build-PageDashboard })
-    health   = @('Saude e historico', { Build-PageHealth })
-    sess     = @('Sessoes e processos', { Build-PageSessions })
-    opt      = @('Otimizacao', { Build-PageOptimize })
-    heap     = @('Heap / TSplus', { Build-PageHeap })
-    repair   = @('Reparos do Windows', { Build-PageRepair })
-    domain   = @('Dominio e DNS', { Build-PageDomain })
-    diag     = @('Diagnosticos', { Build-PageDiag })
-    av       = @('Antivirus', { Build-PageAv })
-    profiles = @('Perfis de usuario', { Build-PageProfiles })
-    tools    = @('Ferramentas', { Build-PageTools })
-    cfg      = @('Configuracoes', { Build-PageConfig })
+    dash     = @('VISAO GERAL', 'Painel', 0xE80F, 'Situacao do servidor em tempo real e acoes rapidas.', { Build-PageDashboard })
+    health   = @('VISAO GERAL', 'Saude e historico', 0xE9D2, 'Nota de saude, tendencia dos indicadores e relatorio para o cliente.', { Build-PageHealth })
+    sess     = @('VISAO GERAL', 'Sessoes e processos', 0xE716, 'Consumo por usuario, mensagens e acoes sobre sessoes RDP.', { Build-PageSessions })
+    opt      = @('OTIMIZACAO', 'Otimizacao', 0xE945, 'Perfis Leve / Padrao / Maximo com simulacao, backup e rollback.', { Build-PageOptimize })
+    heap     = @('OTIMIZACAO', 'Heap / TSplus', 0xE950, 'Desktop heap e SessionViewSize para ERPs com muitas janelas.', { Build-PageHeap })
+    repair   = @('MANUTENCAO', 'Reparos do Windows', 0xE90F, 'DISM, SFC, WMI, Windows Update, StorSvc e Spooler.', { Build-PageRepair })
+    domain   = @('MANUTENCAO', 'Dominio e DNS', 0xE774, 'Canal seguro, conta de computador, hora e DNS das placas.', { Build-PageDomain })
+    diag     = @('MANUTENCAO', 'Diagnosticos', 0xE721, 'Diagnostico completo e investigacao de problemas especificos.', { Build-PageDiag })
+    av       = @('SEGURANCA', 'Antivirus', 0xEA18, 'Exclusoes recomendadas para FSLogix, WinThor, TSplus e impressao.', { Build-PageAv })
+    profiles = @('SEGURANCA', 'Perfis de usuario', 0xE77B, 'Perfis antigos, temporarios e de contas excluidas.', { Build-PageProfiles })
+    tools    = @('SISTEMA', 'Ferramentas', 0xE71D, 'Agendamento, pacote para suporte, rollback e modo console.', { Build-PageTools })
+    cfg      = @('SISTEMA', 'Configuracoes', 0xE713, 'Empresa e logo, alertas, atualizacao e limites do Oracle.', { Build-PageConfig })
 }
 $script:NavButtons = @{}
 $script:CurrentPage = ''
 
 function Show-Page {
     param([string]$Key)
+    $it = $NavItems[$Key]
     if (-not $Pages.Contains($Key)) {
-        $Pages[$Key] = & $NavItems[$Key][1]
+        $Pages[$Key] = & $it[4]
         if ($Key -eq 'opt') { Apply-ProfileToUi 'Padrao' }
         if ($Key -eq 'domain') { Load-DnsInterfaces }
         if ($Key -eq 'tools') { Load-Backups }
@@ -1712,20 +2255,37 @@ function Show-Page {
         if ($Key -eq 'dash') { Update-Dashboard }
     }
     $UI.PageHost.Content = $Pages[$Key]
-    $UI.TxtPageTitle.Text = $NavItems[$Key][0]
-    foreach ($k in $script:NavButtons.Keys) {
-        $script:NavButtons[$k].Background = if ($k -eq $Key) { Get-Brush '#1F2937' } else { [System.Windows.Media.Brushes]::Transparent }
-        $script:NavButtons[$k].Foreground = if ($k -eq $Key) { Get-Brush '#58A6FF' } else { Get-Brush '#C9D1D9' }
-    }
+    $UI.PageHost.ScrollToTop()
+    $UI.TxtCrumb.Text = $it[0]
+    $UI.TxtPageTitle.Text = $it[1]
+    $UI.TxtServer.Text = $it[3]
+    foreach ($k in $script:NavButtons.Keys) { $script:NavButtons[$k].Tag = $(if ($k -eq $Key) { 'sel' } else { '' }) }
     $script:CurrentPage = $Key
     if ($Key -eq 'sess') { Refresh-Sessions }
     if ($script:Task) { foreach ($b in $script:ActionButtons) { $b.IsEnabled = $false } }
 }
 
+$lastGroup = ''
 foreach ($k in $NavItems.Keys) {
+    $it = $NavItems[$k]
+    if ($it[0] -ne $lastGroup) {
+        $gh = New-TB $it[0] 10.5 $C.TextFaint -Bold -Margin $(if ($lastGroup) { '12,16,0,6' } else { '12,6,0,6' })
+        [void]$UI.NavPanel.Children.Add($gh)
+        $lastGroup = $it[0]
+    }
     $b = New-Object System.Windows.Controls.Button
-    $b.Content = $NavItems[$k][0]; $b.Style = $Window.FindResource('Nav'); $b.Tag = $k
-    $b.Add_Click({ param($s, $e) Show-Page ([string]$s.Tag) })
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Orientation = 'Horizontal'
+    if ($HasIconFont) {
+        $ic = New-Object System.Windows.Controls.TextBlock
+        $ic.Text = [string][char]$it[2]; $ic.FontFamily = $IconFont; $ic.FontSize = 15; $ic.Width = 22; $ic.Margin = '0,0,10,0'; $ic.VerticalAlignment = 'Center'
+        [void]$sp.Children.Add($ic)
+    }
+    $tx = New-Object System.Windows.Controls.TextBlock
+    $tx.Text = $it[1]; $tx.VerticalAlignment = 'Center'; $tx.FontSize = 13
+    [void]$sp.Children.Add($tx)
+    $b.Content = $sp; $b.Style = $Window.FindResource('Nav'); $b.CommandParameter = $k; $b.ToolTip = $it[3]
+    $b.Add_Click({ param($s, $e) Show-Page ([string]$s.CommandParameter) })
     [void]$UI.NavPanel.Children.Add($b)
     $script:NavButtons[$k] = $b
 }

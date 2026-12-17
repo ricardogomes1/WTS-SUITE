@@ -51,7 +51,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '11.8'
+$script:SuiteVersion = '11.9'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -2136,9 +2136,9 @@ function Show-MonitorMenu {
 # >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>  LOGON LENTO / TRAVANDO  <<<<<<<<<<<<<<<<<<<<<<<<<<
 # ==============================================================================
 function Get-EventDataMap {
-    param($Event)
+    param($Evt)
     $h = @{}
-    try { foreach ($d in ([xml]$Event.ToXml()).Event.EventData.Data) { $h[$d.Name] = $d.'#text' } } catch { }
+    try { foreach ($d in ([xml]$Evt.ToXml()).Event.EventData.Data) { $h[$d.Name] = $d.'#text' } } catch { }
     return $h
 }
 
@@ -3118,7 +3118,7 @@ $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 
 function Get-DefaultSuiteConfig {
     return [ordered]@{
-        Empresa = [ordered]@{ Nome = ''; Logo = ''; Contato = ''; Cliente = '' }
+        Empresa = [ordered]@{ Nome = 'Mais Dados'; Logo = ''; Contato = ''; Cliente = '' }
         Alertas = [ordered]@{
             Ativo = $false; IntervaloMin = 15; RepetirAposHoras = 4
             DiscoLivreMinPct = 15; DiscoLivreMinGB = 10; RamMaxPct = 92; CommitMaxPct = 90; CpuMaxPct = 90
@@ -3285,15 +3285,15 @@ function Add-HistoryPoint {
             Set-Content -LiteralPath $script:HistoryFile -Value 'Data;Origem;CPU;RAM;Commit;DiscoLivrePct;DiscoLivreGB;LatenciaMs;Sessoes;Processos;Handles;Nota' -Encoding UTF8
         }
         Add-Content -LiteralPath $script:HistoryFile -Value $line -Encoding UTF8
-        # Retencao: ~400 dias com uma coleta a cada 15 min
+        # Retencao: ~300 dias com uma coleta a cada 15 min (corta para ~3 MB, abaixo do gatilho de 4 MB)
         if ((Get-Item -LiteralPath $script:HistoryFile).Length -gt 4MB) {
             $all = Get-Content -LiteralPath $script:HistoryFile -Encoding UTF8
-            Set-Content -LiteralPath $script:HistoryFile -Value (@($all[0]) + @($all | Select-Object -Last 38000)) -Encoding UTF8
+            Set-Content -LiteralPath $script:HistoryFile -Value (@($all[0]) + @($all | Select-Object -Skip 1 | Select-Object -Last 30000)) -Encoding UTF8
         }
     } catch { Write-Log "  AVISO: historico nao gravado: $($_.Exception.Message)" 'Yellow' }
 }
 
-function Get-History {
+function Get-SuiteHistory {
     param([int]$Days = 30)
     if (-not (Test-Path -LiteralPath $script:HistoryFile)) { return @() }
     $limit = (Get-Date).AddDays(-$Days)
@@ -3325,7 +3325,7 @@ function Get-TrendSvg {
     if ($null -ne $Threshold -and $FixedMax -le 0) { $max = [Math]::Max($max, [Math]::Ceiling([double]$Threshold * 1.15)) }
     $t0 = $pts[0].Data.Ticks; $t1 = $pts[-1].Data.Ticks; $span = [Math]::Max(1, $t1 - $t0)
     $ink = if ($Light) { '#1f2328' } else { '#e6edf3' }; $muted = if ($Light) { '#59636e' } else { '#8b949e' }
-    $grid = if ($Light) { '#e5e7eb' } else { '#21262d' }; $line = if ($Light) { '#2563eb' } else { '#58a6ff' }
+    $grid = if ($Light) { '#e5e7eb' } else { '#21262d' }; $line = if ($Light) { '#1D63D6' } else { '#58a6ff' }
     $warn = if ($Light) { '#b45309' } else { '#d29922' }; $bg = if ($Light) { '#ffffff' } else { '#161b22' }
     $sb = New-Object System.Text.StringBuilder
     $last = $vals[-1]
@@ -3377,7 +3377,7 @@ function Get-TrendCharts {
 
 function Get-HistoryHtml {
     param([int]$Days = 30)
-    $rows = Get-History $Days
+    $rows = Get-SuiteHistory $Days
     if ($rows.Count -lt 2) { return '' }
     $charts = Get-TrendCharts $rows
     if ($charts.Count -eq 0) { return '' }
@@ -3630,13 +3630,13 @@ function Write-ClientReport {
     $css = @'
 *{box-sizing:border-box} body{font-family:Segoe UI,Arial,sans-serif;color:#1f2328;background:#f6f8fa;margin:0}
 .page{max-width:900px;margin:24px auto;background:#fff;padding:36px 44px;border:1px solid #d0d7de;border-radius:10px}
-header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #2563eb;padding-bottom:14px}
-header img{max-height:64px;max-width:240px} h1{font-size:22px;margin:0} h2{font-size:16px;color:#2563eb;margin:26px 0 8px;border-bottom:1px solid #d0d7de;padding-bottom:4px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #1D63D6;padding-bottom:14px}
+header img{max-height:64px;max-width:240px} h1{font-size:22px;margin:0} h2{font-size:16px;color:#1D63D6;margin:26px 0 8px;border-bottom:1px solid #d0d7de;padding-bottom:4px}
 .muted{color:#59636e;font-size:12px} .hero{display:flex;gap:28px;align-items:center;margin-top:18px}
 table{width:100%;border-collapse:collapse;font-size:13px} th,td{border-bottom:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top} th{background:#f6f8fa}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px} .kpi{border:1px solid #d0d7de;border-radius:8px;padding:10px 12px} .kpi b{display:block;font-size:20px}
 .CRITICO{color:#b91c1c;font-weight:600} .ALERTA{color:#b45309;font-weight:600} .charts{display:flex;flex-wrap:wrap;gap:10px}
-.charts svg{border:1px solid #e5e7eb} button{background:#2563eb;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-size:14px;cursor:pointer}
+.charts svg{border:1px solid #e5e7eb} button{background:#1D63D6;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-size:14px;cursor:pointer}
 footer{margin-top:28px;border-top:1px solid #d0d7de;padding-top:10px}
 @media print{body{background:#fff}.page{border:0;margin:0;padding:0;max-width:none}.noprint{display:none}h2{break-after:avoid}table,svg{break-inside:avoid}}
 @page{size:A4;margin:14mm}
@@ -3648,6 +3648,10 @@ footer{margin-top:28px;border-top:1px solid #d0d7de;padding-top:10px}
     if ($emp.Nome) { [void]$sb.Append("<div class='muted'>$(HtmlEnc $emp.Nome)</div>") }
     [void]$sb.Append("<h1>Relatorio de saude do servidor</h1><div class='muted'>$(HtmlEnc $cliente) - $env:COMPUTERNAME - $(Get-Date -Format 'dd/MM/yyyy HH:mm')</div></div>")
     if ($logo) { [void]$sb.Append("<img src='$logo' alt='logo'>") }
+    elseif ($emp.Nome -match '(?i)^mais\s*dados$') {
+        # Sem arquivo de logo: marca Mais Dados em vetor (mesma da interface)
+        [void]$sb.Append("<svg width='210' height='48' viewBox='0 0 210 48' role='img' aria-label='Mais Dados'><defs><linearGradient id='md' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#2F8CFF'/><stop offset='1' stop-color='#16B8A6'/></linearGradient></defs><rect x='0' y='2' width='44' height='44' rx='10' fill='url(#md)'/><g fill='#fff'><rect x='9.9' y='25.1' width='5.5' height='11' rx='1.6'/><rect x='17.6' y='18.5' width='5.5' height='17.6' rx='1.6'/><rect x='25.3' y='11.9' width='5.5' height='24.2' rx='1.6'/><rect x='32.4' y='8.6' width='3.3' height='12.1' rx='1.3'/><rect x='28' y='13' width='12.1' height='3.3' rx='1.3'/></g><text x='54' y='33' font-family='Segoe UI,Arial,sans-serif' font-size='24'><tspan font-weight='700' fill='#0B1220'>mais</tspan><tspan font-weight='300' fill='#1D63D6'>dados</tspan></text></svg>")
+    }
     [void]$sb.Append('</header>')
     [void]$sb.Append("<div class='hero'>$(Get-ScoreRingSvg $Score.Nota $Score.Faixa)<div><div style='font-size:20px;font-weight:700;color:$col'>$($Score.Faixa)</div><p>$(HtmlEnc $texto)</p><p class='muted'>Nota de 0 a 100: parte de 100 e desconta pontos por itens criticos e de atencao encontrados no diagnostico e pelo uso de recursos no momento da coleta.</p></div></div>")
     $m = $Metrics
@@ -3689,7 +3693,7 @@ footer{margin-top:28px;border-top:1px solid #d0d7de;padding-top:10px}
         foreach ($p in $base.Antes.PSObject.Properties) { if ($p.Name -ne 'Data') { [void]$sb.Append("<tr><td>$(HtmlEnc $p.Name)</td><td>$(HtmlEnc $p.Value)</td><td>$(HtmlEnc $base.Depois.($p.Name))</td></tr>") } }
         [void]$sb.Append('</table>')
     }
-    $rows = Get-History $Days
+    $rows = Get-SuiteHistory $Days
     if ($rows.Count -ge 2) {
         $charts = Get-TrendCharts $rows -Light
         if ($charts.Count -gt 0) { [void]$sb.Append("<h2>Evolucao nos ultimos $Days dias</h2><div class='charts'>" + ($charts -join '') + "</div><p class='muted'>Linha tracejada: limite de alerta configurado.</p>") }
