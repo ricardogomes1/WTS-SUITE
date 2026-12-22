@@ -2140,7 +2140,8 @@ function New-SmartCard {
     $left = New-Object System.Windows.Controls.StackPanel
     $left.Width = 34; $left.Margin = '0,2,6,0'
     [System.Windows.Controls.DockPanel]::SetDock($left, 'Left')
-    if ($F.Automatica) {
+    if ($F.Ignorada) { $card.Opacity = 0.55 }
+    if ($F.Automatica -and -not $F.Ignorada) {
         $cb = New-Object System.Windows.Controls.CheckBox
         $cb.IsChecked = [bool]$F.Recomendada; $cb.Tag = $F
         $cb.ToolTip = 'Marque para aplicar esta correcao'
@@ -2158,7 +2159,9 @@ function New-SmartCard {
     [void]$hd.Children.Add((New-SmartPill $sevTxt $sevCol))
     [void]$hd.Children.Add((New-TB ([string]$F.Titulo) 14 $Pal.TextStrong -Bold -Margin '0,0,10,0'))
     [void]$hd.Children.Add((New-TB ([string]$F.Categoria) 11.5 $Pal.TextFaint -Margin '0,3,0,0'))
-    if ($F.Recomendada) { [void]$hd.Children.Add((New-TB '   recomendada' 11.5 $Pal.Ok -Margin '0,3,0,0')) }
+    if ($F.Ignorada) { [void]$hd.Children.Add((New-TB '   ignorada (nao conta na pontuacao)' 11.5 $Pal.TextFaint -Margin '0,3,0,0')) }
+    elseif ($F.Prioridade -gt 0) { [void]$hd.Children.Add((New-TB ("   comece por aqui ({0})" -f $F.Prioridade) 11.5 $Pal.Ok -Bold -Margin '0,3,0,0')) }
+    elseif ($F.Recomendada) { [void]$hd.Children.Add((New-TB '   recomendada' 11.5 $Pal.Ok -Margin '0,3,0,0')) }
     [void]$body.Children.Add($hd)
     [void]$body.Children.Add((New-TB ([string]$F.Problema) 13 $Pal.Text -Margin '0,6,0,0'))
     if ($F.PorQue) { [void]$body.Children.Add((New-TB ([string]$F.PorQue) 12 $Pal.TextDim -Margin '0,3,0,0')) }
@@ -2167,6 +2170,7 @@ function New-SmartCard {
     [void]$fix.Inlines.Add($r1); [void]$fix.Inlines.Add((New-Object System.Windows.Documents.Run([string]$F.Correcao)))
     [void]$body.Children.Add($fix)
 
+    if ($F.Ganho) { [void]$body.Children.Add((New-TB ("Ganho estimado: {0}" -f $F.Ganho) 12 $Pal.Ok -Margin '0,4,0,0')) }
     $meta = New-Object System.Windows.Controls.WrapPanel
     $meta.Margin = '0,6,0,0'
     if ($F.Automatica) {
@@ -2183,6 +2187,10 @@ function New-SmartCard {
             [void]$meta.Children.Add($go)
         }
     }
+    $ig = New-PlainButton $(if ($F.Ignorada) { 'Voltar a considerar' } else { 'Ignorar' }) { param($sd, $e) $script:SmartIgnoreReq = $sd.Tag; Invoke-ActionKey 'smart_ignore' }
+    $ig.Tag = @{ Id = [string]$F.Id; On = (-not [bool]$F.Ignorada); Titulo = [string]$F.Titulo }; $ig.MinHeight = 26; $ig.Margin = '0,0,8,0'; $ig.FontSize = 11.5
+    $ig.ToolTip = 'Use quando a sugestao nao se aplica a este servidor (ex.: bloqueio proposital). Ela sai da pontuacao e nao volta a vir marcada.'
+    [void]$meta.Children.Add($ig)
     $det = @($F.Detalhes | Where-Object { $_ })
     if ($det.Count -gt 0) {
         $dt = New-TB (($det | Select-Object -First 40) -join "`n") 11.5 $Pal.TextDim -Margin '0,6,0,2'
@@ -2208,10 +2216,14 @@ function Update-SmartView {
     $col = switch ([string]$Result.Faixa) { 'Excelente' { $Pal.Ok } 'Bom' { $Pal.Ok } 'Atencao' { $Pal.Warn } default { $Pal.Crit } }
     $script:SmartScore.Text = "$($Result.Pontuacao)"; $script:SmartScore.Foreground = Get-Brush $col
     $when = try { ([datetime]$Result.Data).ToString('dd/MM/yyyy HH:mm') } catch { "$($Result.Data)" }
-    $cnt = @{}; foreach ($k in 'Critico', 'Alto', 'Medio', 'Baixo') { $cnt[$k] = @($sug | Where-Object { $_.Severidade -eq $k }).Count }
-    $auto = @($sug | Where-Object { $_.Automatica }).Count
-    $script:SmartSummary.Text = ("{0}  |  analise de {1}{2}`n{3} sugestao(oes): {4} critica(s), {5} alta(s), {6} media(s), {7} baixa(s). {8} com correcao automatica, {9} manual(is).`n{10}, {11} sessao(oes), {12} GB de RAM. Nota de saude: {13}." -f `
-        $Result.Faixa, $when, $(if ($Origin) { " ($Origin)" } else { '' }), $sug.Count, $cnt.Critico, $cnt.Alto, $cnt.Medio, $cnt.Baixo, $auto, ($sug.Count - $auto), $Result.Plataforma, $Result.Sessoes, $Result.RamGB, $Result.NotaSaude)
+    $nIgn = @($sug | Where-Object { $_.Ignorada }).Count
+    $sug = @($sug | Where-Object { -not $_.Ignorada }) + @($sug | Where-Object { $_.Ignorada })
+    $cnt = @{}; foreach ($k in 'Critico', 'Alto', 'Medio', 'Baixo') { $cnt[$k] = @($sug | Where-Object { $_.Severidade -eq $k -and -not $_.Ignorada }).Count }
+    $auto = @($sug | Where-Object { $_.Automatica -and -not $_.Ignorada }).Count
+    $open = $sug.Count - $nIgn
+    $line3 = if ($Result.Tendencia) { "`nEventos de 7 dias: $(if ($Result.SinaisEventos) { $Result.SinaisEventos } else { 'nada relevante' }). Tendencia: $($Result.Tendencia)." } else { '' }
+    $script:SmartSummary.Text = ("{0}  |  analise de {1}{2}`n{3} sugestao(oes): {4} critica(s), {5} alta(s), {6} media(s), {7} baixa(s). {8} com correcao automatica, {9} manual(is){10}.`n{11}, {12} sessao(oes), {13} GB de RAM. Nota de saude: {14}.{15}" -f `
+        $Result.Faixa, $when, $(if ($Origin) { " ($Origin)" } else { '' }), $open, $cnt.Critico, $cnt.Alto, $cnt.Medio, $cnt.Baixo, $auto, ($open - $auto), $(if ($nIgn) { ", $nIgn ignorada(s)" } else { '' }), $Result.Plataforma, $Result.Sessoes, $Result.RamGB, $Result.NotaSaude, $line3)
     if ($sug.Count -eq 0) {
         [void]$script:SmartList.Children.Add((New-TB 'Nenhum problema encontrado. O servidor ja esta otimizado.' 14 $Pal.Ok -Margin '0,4,0,8'))
     } else {
@@ -2250,6 +2262,11 @@ function Get-DiagVars {
 
 $Actions = @{
     smart_run       = @{ T = 'Analise inteligente'; Raw = $true; B = 'Run-SmartAnalysis -WindowsUpdate:$GuiSmartWU'; Pre = { @{ Vars = @{ GuiSmartWU = [bool]($script:SmartWU -and $script:SmartWU.IsChecked) } } }; After = { Update-SmartView $sync.Extra; Update-ScoreView } }
+    smart_ignore    = @{ T = 'Ignorar ou reconsiderar sugestao'; Raw = $true; B = 'Set-SmartIgnored -Id $GuiSmartIgnId -On $GuiSmartIgnOn'; Pre = {
+                          $q = $script:SmartIgnoreReq
+                          if (-not $q) { return $null }
+                          if ($q.On -and -not (Ask-YesNo "Ignorar '$($q.Titulo)' neste servidor?`nEla sai da pontuacao e nao volta a vir marcada. Da para voltar atras no mesmo cartao.")) { return $null }
+                          @{ Vars = @{ GuiSmartIgnId = [string]$q.Id; GuiSmartIgnOn = [bool]$q.On } } }; After = { if ($sync.Extra) { Update-SmartView $sync.Extra 'ultima salva' } } }
     smart_apply     = @{ T = 'Aplicar sugestoes da analise'; Raw = $true; B = 'Run-SmartApply -Ids $GuiSmartIds'; Pre = { Get-SmartApplyRequest }; After = { Update-SmartView $sync.Extra 'reanalise apos aplicar'; if ($script:BkList) { Load-Backups } } }
     diag_full       = @{ T = 'Diagnostico completo'; Raw = $true; B = 'Run-Diagnostics'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView } }
     client_report   = @{ T = 'Relatorio para o cliente'; Raw = $true; B = 'Run-ClientReport'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView; if ($sync.LastHtml -and (Test-Path -LiteralPath $sync.LastHtml)) { Start-Process $sync.LastHtml } } }

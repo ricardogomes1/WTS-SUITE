@@ -53,7 +53,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '12.0'
+$script:SuiteVersion = '12.1'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -4577,7 +4577,7 @@ function New-SmartFinding {
         [ValidateSet('Seguro', 'Moderado', 'Janela de manutencao')][string]$Risco = 'Seguro',
         [string]$Usuarios = 'Nao afeta quem esta conectado', [string]$Quando = 'Imediato',
         [bool]$Automatica = $true, [bool]$Recomendada = $true, [string[]]$Detalhes = @(),
-        [string]$Pagina = '', [string]$Digitar = '', [bool]$BloqueiaComSessoes = $false
+        [string]$Pagina = '', [string]$Digitar = '', [bool]$BloqueiaComSessoes = $false, [string]$Ganho = ''
     )
     return [pscustomobject]@{
         Id = $Id; Severidade = $Severidade; Titulo = $Titulo; Categoria = $Categoria
@@ -4585,7 +4585,7 @@ function New-SmartFinding {
         Risco = $Risco; Usuarios = $Usuarios; Quando = $Quando
         Automatica = $Automatica; Recomendada = ($Automatica -and $Recomendada)
         Detalhes = @($Detalhes); Pagina = $Pagina; Digitar = $Digitar; BloqueiaComSessoes = $BloqueiaComSessoes
-        Ordem = $script:SmartSevRank[$Severidade]
+        Ordem = $script:SmartSevRank[$Severidade]; Ganho = $Ganho; Ignorada = $false; Prioridade = 0
     }
 }
 
@@ -4600,6 +4600,7 @@ function Get-SmartContext {
         WinThor = @(Get-Process PCSIS* -ErrorAction SilentlyContinue).Count
         Dominio = [bool]($cs -and $cs.PartOfDomain); PagefileAuto = [bool]($cs -and $cs.AutomaticManagedPagefile)
         Navegadores = $br.Count; NavegadoresMB = [int](($br | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+        DesconectadasMB = $(if ($script:Sessions.Disconnected -gt 0) { Get-SmartDisconnectedMB } else { 0 })
         Metricas = $m
     }
 }
@@ -4684,6 +4685,7 @@ function Get-SmartFixAction {
         'fix.av'         { return @{ Titulo = 'Exclusoes recomendadas no Defender'; Fn = { Fix-SmartAvExclusions }; Vars = @{} } }
         'fix.redir'      { return @{ Titulo = 'Liberar clipboard e redirecionamentos do RDP'; Fn = { Fix-SmartRdpRedirection }; Vars = @{} } }
         'fix.compclean'  { return @{ Titulo = 'Limpeza do WinSxS (DISM)'; Fn = { Repair-ComponentCleanup }; Vars = @{} } }
+        'fix.chkscan'    { return @{ Titulo = 'CHKDSK somente leitura'; Fn = { Repair-ChkdskReadOnly }; Vars = @{} } }
     }
     return $null
 }
@@ -4779,10 +4781,278 @@ function Get-SmartAudit {
 function Get-SmartScore {
     param([object[]]$Findings)
     $pts = 0
-    foreach ($f in $Findings) { $pts += $script:SmartSevPts[$f.Severidade] }
+    foreach ($f in $Findings) { if (-not $f.Ignorada) { $pts += $script:SmartSevPts[[string]$f.Severidade] } }
     $score = [int][Math]::Max(0, [Math]::Min(100, 100 - $pts))
     $faixa = if ($score -ge 90) { 'Excelente' } elseif ($score -ge 75) { 'Bom' } elseif ($score -ge 55) { 'Atencao' } else { 'Critico' }
     return [pscustomobject]@{ Pontuacao = $score; Faixa = $faixa }
+}
+
+# ---------- 12.1: inteligencia extra (eventos, tendencia, ganho, prioridade, ignoradas) ----------
+$script:SmartIgnoreFile = Join-Path $script:ConfigDir 'analise_ignoradas.json'
+
+function Get-SmartEventSignals {
+    # Le 7 dias de eventos do Windows e traduz os conhecidos em sinais que reforcam ou criam sugestoes
+    param([int]$Days = 7)
+    $sig = @{}
+    $start = (Get-Date).AddDays(-$Days)
+    $addSig = {
+        param($Key, $Ev)
+        if (-not $sig.ContainsKey($Key)) { $sig[$Key] = [pscustomobject]@{ Count = 0; Last = $Ev.TimeCreated; Sample = '' } }
+        $s = $sig[$Key]; $s.Count++
+        if ($Ev.TimeCreated -gt $s.Last) { $s.Last = $Ev.TimeCreated }
+        if (-not $s.Sample) {
+            $msg = ("$($Ev.Message)" -split "`n" | Select-Object -First 1)
+            $txt = "{0} (ID {1}) {2:dd/MM HH:mm}: {3}" -f $Ev.ProviderName, $Ev.Id, $Ev.TimeCreated, ("$msg".Trim() -replace '\s+', ' ')
+            $s.Sample = $txt.Substring(0, [Math]::Min(240, $txt.Length))
+        }
+    }
+    try {
+        $sys = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = @(243, 129, 153, 7, 51, 55, 98, 7031, 7034, 2004, 129, 134, 36, 47, 5719, 3210, 1014, 2013); StartTime = $start } -MaxEvents 3000 -ErrorAction Stop)
+    } catch { $sys = @() }
+    foreach ($e in $sys) {
+        $pn = "$($e.ProviderName)"
+        switch -Regex ($pn) {
+            '^Win32k$'                                   { if ($e.Id -eq 243) { & $addSig 'heap' $e } }
+            '^(disk|viostor|vioscsi|storvsc|stornvme|storahci|iaStor\w*)$' { if ($e.Id -in 129, 153, 7, 51) { & $addSig 'disk' $e } }
+            '^Ntfs$|^Microsoft-Windows-Ntfs$'             { if ($e.Id -in 55, 98 -and $e.Level -le 3) { & $addSig 'ntfs' $e } }
+            '^Service Control Manager$'                  { if ($e.Id -in 7031, 7034 -and "$($e.Properties[0].Value)" -match '(?i)spool|impress') { & $addSig 'spooler' $e } }
+            'Resource-Exhaustion-Detector'               { if ($e.Id -eq 2004) { & $addSig 'lowmem' $e } }
+            'Time-Service'                               { if ($e.Id -in 129, 134, 36, 47) { & $addSig 'time' $e } }
+            '^NETLOGON$'                                 { if ($e.Id -in 5719, 3210) { & $addSig 'dc' $e } }
+            'DNS Client'                                 { if ($e.Id -eq 1014) { & $addSig 'dns' $e } }
+            '^(Srv|Microsoft-Windows-SMBServer)$'        { if ($e.Id -eq 2013) { & $addSig 'diskfull' $e } }
+        }
+    }
+    try {
+        $app = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = @(1000, 1002, 1511, 1515); StartTime = $start } -MaxEvents 3000 -ErrorAction Stop)
+    } catch { $app = @() }
+    foreach ($e in $app) {
+        $pn = "$($e.ProviderName)"
+        if ($pn -match 'Application (Error|Hang)' -and "$($e.Properties[0].Value)" -match '(?i)^pcsis') { & $addSig 'erpcrash' $e }
+        elseif ($pn -match 'User Profiles? Service' -and $e.Id -in 1511, 1515) { & $addSig 'tempprofile' $e }
+    }
+    return $sig
+}
+
+function Get-SmartDisconnectedMB {
+    # RAM somada dos processos das sessoes desconectadas
+    try {
+        $map = Get-SessionUserMap
+        $ids = @($map.Keys | Where-Object { $map[$_].State -eq 'Desconectada' })
+        if ($ids.Count -eq 0) { return 0 }
+        return [int]((Get-Process -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.SessionId } | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+    } catch { return 0 }
+}
+
+function Get-SmartTrend {
+    # Tendencia pelo historico (C:\Logs\WTS_Historico): disco livre por dia e memoria
+    $rows = @(Get-SuiteHistory -Days 30 | Where-Object { $null -ne $_.DiscoLivreGB })
+    $out = [ordered]@{ Pontos = $rows.Count; Dias = 0; DiscoGBDia = $null; DiscoDiasAteCheio = $null; RamInicio = $null; RamFim = $null }
+    if ($rows.Count -lt 8) { return [pscustomobject]$out }
+    $t0 = ($rows | Sort-Object Data | Select-Object -First 1).Data
+    $span = ((($rows | Sort-Object Data | Select-Object -Last 1).Data) - $t0).TotalDays
+    $out.Dias = [Math]::Round($span, 1)
+    if ($span -lt 3) { return [pscustomobject]$out }
+    # Regressao linear simples: GB livres x dias
+    $n = $rows.Count; $sx = 0.0; $sy = 0.0; $sxx = 0.0; $sxy = 0.0
+    foreach ($r in $rows) { $x = ($r.Data - $t0).TotalDays; $y = [double]$r.DiscoLivreGB; $sx += $x; $sy += $y; $sxx += $x * $x; $sxy += $x * $y }
+    $den = ($n * $sxx - $sx * $sx)
+    if ($den -ne 0) {
+        $slope = ($n * $sxy - $sx * $sy) / $den
+        $out.DiscoGBDia = [Math]::Round($slope, 2)
+        $last = [double](($rows | Sort-Object Data | Select-Object -Last 1).DiscoLivreGB)
+        if ($slope -lt -0.05) { $out.DiscoDiasAteCheio = [int]([Math]::Max(0, $last / -$slope)) }
+    }
+    $ram = @($rows | Where-Object { $null -ne $_.RAM } | Sort-Object Data)
+    if ($ram.Count -ge 8) {
+        $k = [Math]::Max(3, [int]($ram.Count / 5))
+        $out.RamInicio = [Math]::Round((($ram | Select-Object -First $k) | Measure-Object RAM -Average).Average, 0)
+        $out.RamFim = [Math]::Round((($ram | Select-Object -Last $k) | Measure-Object RAM -Average).Average, 0)
+    }
+    return [pscustomobject]$out
+}
+
+function Get-SmartIgnored {
+    $h = @{}
+    if (Test-Path -LiteralPath $script:SmartIgnoreFile) {
+        try {
+            $o = Get-Content -LiteralPath $script:SmartIgnoreFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+            foreach ($p in $o.PSObject.Properties) { $h[$p.Name] = "$($p.Value)" }
+        } catch { }
+    }
+    return $h
+}
+
+function Set-SmartIgnored {
+    # Lembra que uma sugestao nao se aplica a este servidor (ex.: bloqueio de clipboard proposital)
+    param([string]$Id, [bool]$On)
+    if ($Id -notmatch '^(opt|fix|man)\.[A-Za-z0-9_.]+$') { throw "Id de sugestao invalido: $Id" }
+    $h = Get-SmartIgnored
+    if ($On) { $h[$Id] = "ignorada em $(Get-Date -Format 'dd/MM/yyyy HH:mm') por $env:USERDOMAIN\$env:USERNAME" } else { [void]$h.Remove($Id) }
+    if (-not (Test-Path -LiteralPath $script:ConfigDir)) { New-Item -ItemType Directory -Path $script:ConfigDir -Force | Out-Null; Protect-SuiteFolder $script:ConfigDir }
+    Set-Content -LiteralPath $script:SmartIgnoreFile -Value (ConvertTo-Json -InputObject $h) -Encoding UTF8
+    Protect-SuiteFile $script:SmartIgnoreFile
+    # Atualiza a ultima analise salva para a tela refletir na hora
+    if (Test-Path -LiteralPath $script:SmartLastFile) {
+        try {
+            $res = Get-Content -LiteralPath $script:SmartLastFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($s in @($res.Sugestoes)) {
+                if ($s.Id -eq $Id) {
+                    $s | Add-Member -NotePropertyName Ignorada -NotePropertyValue $On -Force
+                    if ($On) { $s | Add-Member -NotePropertyName Recomendada -NotePropertyValue $false -Force }
+                }
+            }
+            $sc = Get-SmartScore @($res.Sugestoes)
+            $res.Pontuacao = $sc.Pontuacao; $res.Faixa = $sc.Faixa
+            Set-Content -LiteralPath $script:SmartLastFile -Value (ConvertTo-Json -InputObject $res -Depth 5) -Encoding UTF8
+            $script:GuiExtra = $res
+        } catch { }
+    }
+    Write-Log ("Sugestao {0} {1}." -f $Id, $(if ($On) { 'ignorada: sai da pontuacao e nao volta a ser marcada' } else { 'voltou a ser considerada' })) 'Cyan'
+}
+
+function Find-SmartItem { param($List, [string]$Id) return @($List | Where-Object { $_.Id -eq $Id }) | Select-Object -First 1 }
+
+function Set-SmartSeverity {
+    # So aumenta a gravidade (nunca rebaixa)
+    param($F, [string]$Sev)
+    if ($script:SmartSevRank[$Sev] -lt $script:SmartSevRank[$F.Severidade]) { $F.Severidade = $Sev; $F.Ordem = $script:SmartSevRank[$Sev] }
+}
+
+function Add-SmartInsights {
+    # Cruza eventos, historico e consumo com as sugestoes ja encontradas
+    param($List, $Ctx, $Sig, $Trend)
+    $m = $Ctx.Metricas
+    $ev = { param($k) $s = $Sig[$k]; if ($s) { " Windows registrou {0} ocorrencia(s) em 7 dias (ultima {1:dd/MM HH:mm})." -f $s.Count, $s.Last } else { '' } }
+
+    # Desktop heap: evento 243 = janela que nao abre por falta de heap
+    $heap = Find-SmartItem $List 'opt.heap'
+    if ($Sig['heap']) {
+        if ($heap) { Set-SmartSeverity $heap 'Alto'; $heap.Problema += (& $ev 'heap') + ' Evento 243 = falha de desktop heap.' }
+        else {
+            [void]$List.Add((New-SmartFinding -Id 'man.heap' -Titulo 'Falhas de desktop heap mesmo com heap ajustado' -Categoria 'Estabilidade' -Severidade 'Alto' -Automatica $false -Pagina 'heap' `
+                -Problema ("Evento 243 (Win32k).{0}" -f (& $ev 'heap')) -PorQue 'Usuarios veem janelas que nao abrem e menus em branco.' -Detalhes @($Sig['heap'].Sample) `
+                -Correcao 'Se o ajuste de heap foi feito e o servidor ainda nao reiniciou, ele so vale apos o reboot. Se ja reiniciou, aumente o heap interativo na pagina Heap / TSplus.'))
+        }
+    }
+    # WinThor fechando sozinho: cruza com heap e antivirus
+    if ($Sig['erpcrash']) {
+        $why = @()
+        if ($heap -or $Sig['heap']) { $why += 'desktop heap (ver sugestao de heap)' }
+        $av = Find-SmartItem $List 'fix.av'
+        if ($av -and ($av.Detalhes -join ' ') -match 'WinThor|PCSIS') { $why += 'antivirus escaneando os modulos do WinThor'; Set-SmartSeverity $av 'Alto'; $av.Problema += ' O WinThor travou ou fechou nesta semana.' }
+        if ($m.Commit -ge 85) { $why += "memoria comprometida em $($m.Commit)%" }
+        [void]$List.Add((New-SmartFinding -Id 'man.erp' -Titulo 'WinThor travando ou fechando sozinho' -Categoria 'Estabilidade' -Severidade 'Medio' -Automatica $false -Pagina 'diag' `
+            -Problema ("Erros/travamentos de modulos PCSIS.{0}" -f (& $ev 'erpcrash')) -Detalhes @($Sig['erpcrash'].Sample) `
+            -PorQue $(if ($why.Count) { 'Causas provaveis encontradas neste servidor: ' + ($why -join '; ') + '.' } else { 'Nenhuma causa comum encontrada aqui (heap, antivirus, memoria): vale abrir chamado no suporte do WinThor com o log do evento.' }) `
+            -Correcao 'Aplique as sugestoes ligadas as causas acima. Se continuar, use Diagnosticos > Oracle e WinThor.'))
+    }
+    # Spooler caindo: driver antigo e o suspeito numero 1
+    if ($Sig['spooler']) {
+        $p3 = Find-SmartItem $List 'opt.print3'
+        if ($p3) { Set-SmartSeverity $p3 'Alto'; $p3.Recomendada = $true; $p3.Problema += (& $ev 'spooler') + ' O Spooler caiu: isolar os drivers Tipo 3 e a correcao classica.' }
+        else {
+            [void]$List.Add((New-SmartFinding -Id 'man.spoolcrash' -Titulo 'Spooler de impressao caindo' -Categoria 'Impressao' -Severidade 'Alto' -Automatica $false -Pagina 'repair' `
+                -Problema ("Eventos 7031/7034 do Spooler.{0}" -f (& $ev 'spooler')) -PorQue 'Cada queda derruba a impressao de todos os usuarios.' -Detalhes @($Sig['spooler'].Sample) `
+                -Correcao 'Nao ha drivers Tipo 3 para isolar. Veja qual driver aparece no evento e atualize para Tipo 4 ou Easy Print.'))
+        }
+    }
+    # Sem memoria virtual
+    if ($Sig['lowmem']) {
+        $ram = Find-SmartItem $List 'man.ram'
+        if ($ram) { Set-SmartSeverity $ram 'Critico'; $ram.Problema += (& $ev 'lowmem') + ' Evento 2004 = Windows ficou sem memoria virtual.' }
+        else {
+            [void]$List.Add((New-SmartFinding -Id 'man.ram' -Titulo 'Windows ficou sem memoria nesta semana' -Categoria 'Memoria' -Severidade 'Alto' -Automatica $false -Pagina 'sess' `
+                -Problema ("Evento 2004 (pouca memoria virtual).{0} Agora: RAM {1}%, commit {2}%." -f (& $ev 'lowmem'), $m.RAM, $m.Commit) -Detalhes @($Sig['lowmem'].Sample) `
+                -PorQue 'Nos picos os programas dos usuarios fecham sozinhos ou nao abrem.' -Correcao 'Veja no detalhe do evento quem mais consumia. Aplique as sugestoes de memoria e avalie mais RAM.'))
+        }
+    }
+    # Disco do host com erros
+    if ($Sig['disk']) {
+        $dk = Find-SmartItem $List 'man.disk'
+        $txt = ("Avisos de disco 129/153 (reset ou repeticao de I/O).{0}" -f (& $ev 'disk'))
+        if ($dk) { Set-SmartSeverity $dk 'Critico'; $dk.Problema += ' ' + $txt }
+        else {
+            [void]$List.Add((New-SmartFinding -Id 'man.disk' -Titulo 'Disco virtual com erros de I/O' -Categoria 'Disco' -Severidade $(if ($Sig['disk'].Count -ge 10) { 'Alto' } else { 'Medio' }) -Automatica $false -Pagina 'diag' `
+                -Problema $txt -Detalhes @($Sig['disk'].Sample) -PorQue 'O host demorou a responder ao disco: usuarios sentem congelamentos de segundos.' `
+                -Correcao 'Verifique o storage do host (KVM/OCI): latencia, cache do QCOW2, versao do driver VirtIO (viostor).'))
+        }
+    }
+    if ($Sig['ntfs']) {
+        [void]$List.Add((New-SmartFinding -Id 'fix.chkscan' -Titulo 'Sistema de arquivos com erro registrado' -Categoria 'Disco' -Severidade 'Alto' `
+            -Problema ("NTFS registrou corrupcao (eventos 55/98).{0}" -f (& $ev 'ntfs')) -Detalhes @($Sig['ntfs'].Sample) -PorQue 'Corrupcao nao tratada pode virar perda de arquivos ou tela azul.' `
+            -Correcao 'CHKDSK somente leitura em todos os volumes (nao bloqueia nada, nao corrige: confirma o problema). Se confirmar, agende a correcao para o proximo reboot.' `
+            -Risco 'Moderado' -Usuarios 'Ninguem cai; leitura de disco moderada por alguns minutos' -Quando 'Imediato (2 a 15 min por volume)' -Recomendada $false))
+    }
+    if ($Sig['time'] -and -not (Find-SmartItem $List 'fix.time') -and $Ctx.Dominio) {
+        [void]$List.Add((New-SmartFinding -Id 'fix.time' -Titulo 'Falhas de sincronizacao de hora' -Categoria 'Dominio' -Severidade 'Medio' `
+            -Problema ("Time-Service com erros.{0}" -f (& $ev 'time')) -Detalhes @($Sig['time'].Sample) -PorQue 'Relogio errado quebra o Kerberos: logons falham e mapeamentos somem.' `
+            -Correcao 'Configura a fonte para a hierarquia do dominio e forca a sincronizacao (w32tm).'))
+    }
+    if ($Sig['dc'] -and $Ctx.Dominio) {
+        [void]$List.Add((New-SmartFinding -Id 'man.dc' -Titulo 'Sem contato com o controlador de dominio' -Categoria 'Dominio' -Severidade $(if ($Sig['dc'].Count -ge 5) { 'Alto' } else { 'Medio' }) -Automatica $false -Pagina 'domain' `
+            -Problema ("NETLOGON 5719/3210.{0}" -f (& $ev 'dc')) -Detalhes @($Sig['dc'].Sample) -PorQue 'Logons lentos ou negados e GPO sem aplicar.' `
+            -Correcao 'Pagina Dominio e DNS: diagnostico, DNS das placas e canal seguro.'))
+    }
+    if ($Sig['dns'] -and $Sig['dns'].Count -ge 20 -and -not (Find-SmartItem $List 'man.dns')) {
+        [void]$List.Add((New-SmartFinding -Id 'man.dns' -Titulo 'Timeouts de DNS frequentes' -Categoria 'Dominio' -Severidade 'Medio' -Automatica $false -Pagina 'domain' `
+            -Problema ("DNS Client 1014.{0}" -f (& $ev 'dns')) -Detalhes @($Sig['dns'].Sample) -PorQue 'Cada timeout trava por segundos a abertura de pastas de rede, impressoras e sistemas.' `
+            -Correcao 'Pagina Dominio e DNS: confira os servidores DNS das placas (devem ser os DCs).'))
+    }
+    if ($Sig['tempprofile']) {
+        [void]$List.Add((New-SmartFinding -Id 'man.tempprofile' -Titulo 'Usuarios entrando com perfil temporario' -Categoria 'Sessoes RDP' -Severidade 'Alto' -Automatica $false -Pagina 'diag' `
+            -Problema ("User Profile Service 1511/1515.{0}" -f (& $ev 'tempprofile')) -Detalhes @($Sig['tempprofile'].Sample) `
+            -PorQue 'Com perfil temporario o usuario perde configuracoes e tudo que salvar na area de trabalho some no logoff.' `
+            -Correcao 'Diagnosticos > Logon lento lista os perfis .bak/TEMP. Depois corrija o perfil do usuario afetado.'))
+    }
+
+    # Memoria presa em sessoes desconectadas
+    $dl = Find-SmartItem $List 'fix.disclimit'
+    if ($Ctx.DesconectadasMB -gt 0) {
+        $gb = [Math]::Round($Ctx.DesconectadasMB / 1024, 1)
+        if ($dl) {
+            $dl.Problema += " Elas seguram $gb GB de RAM agora."
+            $dl.Ganho = "~$gb GB de RAM (quando expirarem)"
+            if ($Ctx.DesconectadasMB -ge 2048 -or ($m.RAM -ge 85 -and $Ctx.DesconectadasMB -ge 1024)) { Set-SmartSeverity $dl 'Alto' }
+        }
+        $ram = Find-SmartItem $List 'man.ram'
+        if ($ram) { $ram.Problema += " Sessoes desconectadas seguram $gb GB." }
+    }
+
+    # Tendencia do disco e da memoria
+    if ($Trend -and $null -ne $Trend.DiscoDiasAteCheio -and $Trend.DiscoDiasAteCheio -le 60) {
+        $d = $Trend.DiscoDiasAteCheio
+        [void]$List.Add((New-SmartFinding -Id 'man.disktrend' -Titulo "Disco do sistema deve encher em cerca de $d dia(s)" -Categoria 'Disco' `
+            -Severidade $(if ($d -le 14) { 'Critico' } elseif ($d -le 30) { 'Alto' } else { 'Medio' }) -Automatica $false -Pagina 'health' `
+            -Problema ("O espaco livre cai {0} GB por dia nos ultimos {1} dias ({2} coletas do historico)." -f (-$Trend.DiscoGBDia), $Trend.Dias, $Trend.Pontos) `
+            -PorQue 'Disco cheio para o Windows Update, impede logons e corrompe perfis.' `
+            -Correcao 'Aplique as limpezas sugeridas e descubra o que cresce (logs de aplicacao, perfis, spool, backups locais). Grafico em Saude e historico.'))
+    }
+    if ($Trend -and $null -ne $Trend.RamFim -and ($Trend.RamFim - $Trend.RamInicio) -ge 10 -and $Trend.RamFim -ge 75) {
+        [void]$List.Add((New-SmartFinding -Id 'man.ramtrend' -Titulo 'Uso de memoria subindo' -Categoria 'Memoria' -Severidade 'Medio' -Automatica $false -Pagina 'health' `
+            -Problema ("Media de RAM foi de {0}% para {1}% em {2} dias." -f $Trend.RamInicio, $Trend.RamFim, $Trend.Dias) `
+            -PorQue 'Crescimento continuo sem mais usuarios costuma ser vazamento (StorSvc, rdpclip, sessoes esquecidas).' `
+            -Correcao 'Use o monitor de memoria/vazamento (Diagnosticos) e compare com o numero de sessoes no grafico de Saude e historico.'))
+    }
+    if (-not $Trend -or $Trend.Pontos -lt 8) {
+        Write-Log '  Historico ainda curto para tendencia. Cada analise grava um ponto; com os alertas ligados a coleta e a cada 15 min.' 'DarkGray'
+    }
+}
+
+function Complete-SmartList {
+    # Ignoradas, prioridade ("comece por aqui") e ordem final
+    param($List)
+    $ign = Get-SmartIgnored
+    foreach ($f in $List) {
+        if ($ign.ContainsKey($f.Id)) { $f.Ignorada = $true; $f.Recomendada = $false; $f.Detalhes = @($f.Detalhes) + @($ign[$f.Id]) }
+    }
+    $sorted = @($List | Sort-Object @{ Expression = { [int][bool]$_.Ignorada } }, Ordem, @{ Expression = { -not $_.Automatica } }, @{ Expression = { -not $_.Recomendada } }, Categoria, Titulo)
+    $n = 0
+    foreach ($f in $sorted) {
+        if ($n -ge 3) { break }
+        if ($f.Recomendada -and -not $f.Ignorada) { $n++; $f.Prioridade = $n }
+    }
+    return $sorted
 }
 
 function Invoke-SmartAnalysis {
@@ -4811,6 +5081,10 @@ function Invoke-SmartAnalysis {
         }
         if ($WindowsUpdate) { Invoke-Module 'Auditoria: Windows Update' $true { Aud-WindowsUpdate } }
         $health = Get-HealthScore $m
+        Write-Host '  progresso: 18  eventos do Windows e historico' -ForegroundColor DarkGray
+        $sig = @{}; $trend = $null
+        try { $sig = Get-SmartEventSignals } catch { }
+        try { $trend = Get-SmartTrend } catch { }
 
         # 2) Simulacao dos modulos de otimizacao
         $cat = @(Get-SmartOptCatalog)
@@ -4819,7 +5093,7 @@ function Invoke-SmartAnalysis {
             $i++
             Write-Host ("  progresso: {0}  simulando: {1}" -f (20 + [int](60 * $i / $cat.Count)), $e.Titulo) -ForegroundColor DarkGray
             if ($e.Id -eq 'opt.fairshare' -and -not $ctx.Rds) { continue }
-            if ($e.Id -eq 'opt.pagefile' -and -not ($ctx.PagefileAuto -and $m.Commit -ge 75 -and $ctx.RamGB -ge 8)) { continue }
+            if ($e.Id -eq 'opt.pagefile' -and -not ($ctx.PagefileAuto -and ($m.Commit -ge 75 -or $sig['lowmem']) -and $ctx.RamGB -ge 8)) { continue }
             if ($e.Id -eq 'opt.print3') { try { if (@(Get-Type3Drivers).Count -eq 0) { continue } } catch { continue } }
             $r = Invoke-SmartDryRun $e
             if ($r.Error) { Write-Log "  Analise de '$($e.Titulo)' falhou: $($r.Error)" 'DarkGray'; continue }
@@ -4847,6 +5121,7 @@ function Invoke-SmartAnalysis {
                 'opt.usersvc'  { $p.Severidade = if ($ctx.Sessoes -ge 10) { 'Medio' } else { 'Baixo' }; $p.Problema = "$($ch.Count) modelo(s) de servico por usuario ativo(s); com $($ctx.Sessoes) sessao(oes) isso multiplica processos." }
                 'opt.browser'  {
                     $p.Severidade = if ($ctx.NavegadoresMB -ge 1024) { 'Alto' } elseif ($ctx.Navegadores -gt 0) { 'Medio' } else { 'Baixo' }
+                    if ($ctx.NavegadoresMB -ge 100) { $p.Ganho = "~$([Math]::Round($ctx.NavegadoresMB / 1024, 1)) GB de RAM (conforme os usuarios reabrem o navegador)" }
                     $p.Problema = if ($ctx.Navegadores -gt 0) { "Agora ha $($ctx.Navegadores) processo(s) de Edge/Chrome nas sessoes usando $($ctx.NavegadoresMB) MB." } else { 'Navegadores sem as politicas que impedem execucao em segundo plano.' }
                 }
                 'opt.cpu'      { $p.Severidade = if ($ctx.Sessoes -ge 5) { 'Medio' } else { 'Baixo' }; $p.Problema = "Agendamento de CPU atual: $($ch[0].Antes)." }
@@ -4855,8 +5130,13 @@ function Invoke-SmartAnalysis {
                     $p.Severidade = if ($mb -ge 5120) { 'Alto' } elseif ($mb -ge 1024) { 'Medio' } else { 'Baixo' }
                     if ($m.DiscoLivrePct -lt 15 -and $mb -ge 100) { $p.Severidade = 'Alto' }
                     $p.Problema = "$($ch[0].Antes) temporarios com mais de 7 dias, cerca de $mb MB."
+                    if ($mb -ge 1) { $p.Ganho = "~$mb MB de disco" }
                 }
-                'opt.hiber'    { $p.Severidade = if ($m.DiscoLivrePct -lt 15) { 'Medio' } else { 'Baixo' }; $p.Problema = 'Hibernacao ativa (hiberfil.sys ocupa disco).' }
+                'opt.hiber'    {
+                    $p.Severidade = if ($m.DiscoLivrePct -lt 15) { 'Medio' } else { 'Baixo' }; $p.Problema = 'Hibernacao ativa (hiberfil.sys ocupa disco).'
+                    $hf = Get-Item -LiteralPath (Join-Path $env:SystemDrive 'hiberfil.sys') -Force -ErrorAction SilentlyContinue
+                    if ($hf) { $p.Ganho = "~$([Math]::Round($hf.Length / 1GB, 1)) GB de disco" }
+                }
                 'opt.heap'     {
                     $p.Severidade = if ($ctx.WinThor -gt 0 -or $ctx.Sessoes -ge 15) { 'Medio' } else { 'Baixo' }
                     $p.Problema = "Desktop heap abaixo do recomendado para $($ctx.RamGB) GB de RAM$(if ($ctx.WinThor) { " e $($ctx.WinThor) processo(s) do WinThor abertos" })."
@@ -4895,7 +5175,7 @@ function Invoke-SmartAnalysis {
                     -Problema ("StorSvc com {0:N0} MB de RAM, estado {1}." -f $ss.WSMB, $ss.State) -PorQue 'O Servico de Armazenamento cresce sem parar neste cenario (caso ja validado nos seus servidores) e tira memoria das sessoes.' `
                     -Correcao 'Procedimento validado: isola o StorSvc em processo proprio, inicio Manual e encerra o processo; o Windows religa por gatilho.' `
                     -Risco $(if ($shared.Count) { 'Moderado' } else { 'Seguro' }) -Usuarios $(if ($shared.Count) { "Processo compartilhado com $($shared -join ', '): unidades/impressoras redirecionadas podem sumir ate o usuario reconectar" } else { 'Ninguem cai' }) `
-                    -Quando 'Imediato (valida por 1 minuto)' -Digitar $(if ($shared.Count -and $ss.PID -gt 0 -and $ctx.Sessoes -gt 0) { 'ISOLAR' } else { '' }) -Recomendada $true))
+                    -Quando 'Imediato (valida por 1 minuto)' -Digitar $(if ($shared.Count -and $ss.PID -gt 0 -and $ctx.Sessoes -gt 0) { 'ISOLAR' } else { '' }) -Recomendada $true -Ganho ("~{0:N0} MB de RAM" -f $ss.WSMB)))
             }
         } catch { }
 
@@ -5037,12 +5317,17 @@ function Invoke-SmartAnalysis {
                 -Correcao 'Veja o detalhe no relatorio do diagnostico completo.'))
         }
 
-        $sorted = @($list | Sort-Object Ordem, Categoria, Titulo)
+        try { Add-SmartInsights -List $list -Ctx $ctx -Sig $sig -Trend $trend } catch { Write-Log "  Cruzamento de eventos/historico incompleto: $($_.Exception.Message)" 'DarkGray' }
+        $sorted = @(Complete-SmartList $list)
         $sc = Get-SmartScore $sorted
+        try { Add-HistoryPoint $m 'Analise' $health.Nota } catch { }
         $res = [pscustomobject]@{
             Data = Get-Date; Servidor = $env:COMPUTERNAME; Pontuacao = $sc.Pontuacao; Faixa = $sc.Faixa
             NotaSaude = $health.Nota; Sessoes = $ctx.Sessoes; RamGB = $ctx.RamGB
             Plataforma = $(if ($ctx.TSplus) { 'TSplus' } elseif ($ctx.Rds) { 'RDS' } else { 'Sem RDS/TSplus' })
+            Ignoradas = @($sorted | Where-Object { $_.Ignorada }).Count
+            SinaisEventos = @($sig.Keys | Sort-Object | ForEach-Object { "$_=$($sig[$_].Count)" }) -join ', '
+            Tendencia = $(if ($trend -and $trend.Pontos -ge 8) { "historico de $($trend.Dias) dias ($($trend.Pontos) coletas)" + $(if ($null -ne $trend.DiscoGBDia) { "; disco {0:+0.00;-0.00} GB/dia" -f $trend.DiscoGBDia } else { '' }) } else { 'historico curto' })
             Sugestoes = $sorted
         }
         $script:SmartResult = $res
@@ -5070,21 +5355,26 @@ function Show-SmartFindings {
     $col = @{ Critico = 'Red'; Alto = 'Yellow'; Medio = 'Cyan'; Baixo = 'Gray' }
     $auto = @($Result.Sugestoes | Where-Object { $_.Automatica })
     Write-Host ''
-    Write-Log ("ANALISE INTELIGENTE: pontuacao {0}/100 ({1}) | nota de saude {2} | {3} sugestao(oes), {4} com correcao automatica" -f $Result.Pontuacao, $Result.Faixa, $Result.NotaSaude, $Result.Sugestoes.Count, $auto.Count) 'Cyan'
+    Write-Log ("ANALISE INTELIGENTE: pontuacao {0}/100 ({1}) | nota de saude {2} | {3} sugestao(oes), {4} com correcao automatica{5}" -f $Result.Pontuacao, $Result.Faixa, $Result.NotaSaude, $Result.Sugestoes.Count, $auto.Count, $(if ($Result.Ignoradas) { ", $($Result.Ignoradas) ignorada(s)" } else { '' })) 'Cyan'
+    if ($Result.SinaisEventos -or $Result.Tendencia) { Write-Log ("  Eventos de 7 dias: {0} | Tendencia: {1}" -f $(if ($Result.SinaisEventos) { $Result.SinaisEventos } else { 'nada relevante' }), $Result.Tendencia) 'DarkGray' }
+    $first = @($Result.Sugestoes | Where-Object { $_.Prioridade -gt 0 } | Sort-Object Prioridade)
+    if ($first.Count) { Write-Log ("  COMECE POR AQUI: " + (($first | ForEach-Object { "$($_.Prioridade)) $($_.Titulo)" }) -join '   ')) 'Green' }
     if ($Result.Sugestoes.Count -eq 0) { Write-Log '  Nenhum problema encontrado. Servidor ja otimizado.' 'Green'; return }
     $n = 0
     foreach ($s in $Result.Sugestoes) {
         $n++
-        $mark = if ($s.Recomendada) { '*' } elseif ($s.Automatica) { ' ' } else { 'M' }
-        Write-Log ("{0,3}{1} [{2}] {3}" -f $n, $mark, $s.Severidade.ToUpper(), $s.Titulo) $col[$s.Severidade]
+        $mark = if ($s.Ignorada) { 'I' } elseif ($s.Recomendada) { '*' } elseif ($s.Automatica) { ' ' } else { 'M' }
+        if ($s.Ignorada) { Write-Log ("{0,3}I [IGNORADA] {1}" -f $n, $s.Titulo) 'DarkGray'; continue }
+        Write-Log ("{0,3}{1} [{2}] {3}{4}" -f $n, $mark, ([string]$s.Severidade).ToUpper(), $s.Titulo, $(if ($s.Prioridade -gt 0) { "   <- prioridade $($s.Prioridade)" } else { '' })) $col[[string]$s.Severidade]
         Write-Log ("       Problema: {0}" -f $s.Problema) 'Gray'
         if ($s.PorQue) { Write-Log ("       Por que : {0}" -f $s.PorQue) 'DarkGray' }
         Write-Log ("       Correcao: {0}" -f $s.Correcao) 'Gray'
+        if ($s.Ganho) { Write-Log ("       Ganho estimado: {0}" -f $s.Ganho) 'Green' }
         if ($s.Automatica) { Write-Log ("       Risco: {0} | Vale: {1} | Usuarios: {2}" -f $s.Risco, $s.Quando, $s.Usuarios) 'DarkGray' }
         else { Write-Log '       (manual: decisao sua ou acao fora da suite)' 'DarkGray' }
     }
     Write-Host ''
-    Write-Host '  * = recomendada (segura com usuarios conectados)   M = manual' -ForegroundColor DarkGray
+    Write-Host '  * = recomendada (segura com usuarios conectados)   M = manual   I = ignorada (nao conta na pontuacao)' -ForegroundColor DarkGray
 }
 
 function Get-SmartHtml {
@@ -5093,13 +5383,15 @@ function Get-SmartHtml {
     $sb = New-Object System.Text.StringBuilder
     $col = switch ($Result.Faixa) { 'Excelente' { '#3fb950' } 'Bom' { '#3fb950' } 'Atencao' { '#d29922' } default { '#f85149' } }
     $sevCls = @{ Critico = 'CRITICO'; Alto = 'ALERTA'; Medio = 'INFO'; Baixo = 'IGNORADO' }
-    [void]$sb.Append("<h2>Analise inteligente</h2><div class='box'><span style='font-size:30px;font-weight:700;color:$col'>$($Result.Pontuacao)</span> / 100 <b style='color:$col'>$($Result.Faixa)</b> | $($Result.Sugestoes.Count) sugestao(oes) | $($Result.Plataforma), $($Result.Sessoes) sessao(oes), $($Result.RamGB) GB RAM</div>")
+    [void]$sb.Append("<h2>Analise inteligente</h2><div class='box'><span style='font-size:30px;font-weight:700;color:$col'>$($Result.Pontuacao)</span> / 100 <b style='color:$col'>$($Result.Faixa)</b> | $($Result.Sugestoes.Count) sugestao(oes) | $($Result.Plataforma), $($Result.Sessoes) sessao(oes), $($Result.RamGB) GB RAM$(if ($Result.Ignoradas) { " | $($Result.Ignoradas) ignorada(s)" })<br><small>Eventos de 7 dias: $(HtmlEnc $(if ($Result.SinaisEventos) { $Result.SinaisEventos } else { 'nada relevante' })) | Tendencia: $(HtmlEnc $Result.Tendencia)</small></div>")
     if ($Result.Sugestoes.Count -eq 0) { [void]$sb.Append("<p>Nenhum problema encontrado.</p>"); return $sb.ToString() }
     [void]$sb.Append("<table><tr><th>Gravidade</th><th>Sugestao</th><th>Problema e por que importa</th><th>Correcao</th><th>Risco / quando vale / usuarios</th></tr>")
     foreach ($f in $Result.Sugestoes) {
         $det = if (@($f.Detalhes).Count -gt 0) { '<br><small>' + ((@($f.Detalhes) | Select-Object -First 12 | ForEach-Object { HtmlEnc $_ }) -join '<br>') + '</small>' } else { '' }
         $how = if ($f.Automatica) { "$(HtmlEnc $f.Risco)<br>$(HtmlEnc $f.Quando)<br><small>$(HtmlEnc $f.Usuarios)</small>" } else { 'Manual' }
-        [void]$sb.Append("<tr><td class='$($sevCls[$f.Severidade])'>$($f.Severidade)</td><td><b>$(HtmlEnc $f.Titulo)</b><br><small>$(HtmlEnc $f.Categoria)$(if ($f.Recomendada) { ' | recomendada' })</small></td><td>$(HtmlEnc $f.Problema)<br><small>$(HtmlEnc $f.PorQue)</small></td><td>$(HtmlEnc $f.Correcao)$det</td><td>$how</td></tr>")
+        if ($f.Ganho) { $how += "<br><span class='OK'>Ganho: $(HtmlEnc $f.Ganho)</span>" }
+        $tag = if ($f.Ignorada) { ' | IGNORADA' } elseif ($f.Prioridade -gt 0) { " | <span class='OK'>comece por aqui ($($f.Prioridade))</span>" } elseif ($f.Recomendada) { ' | recomendada' } else { '' }
+        [void]$sb.Append("<tr><td class='$($sevCls[$f.Severidade])'>$($f.Severidade)</td><td><b>$(HtmlEnc $f.Titulo)</b><br><small>$(HtmlEnc $f.Categoria)$tag</small></td><td>$(HtmlEnc $f.Problema)<br><small>$(HtmlEnc $f.PorQue)</small></td><td>$(HtmlEnc $f.Correcao)$det</td><td>$how</td></tr>")
     }
     [void]$sb.Append('</table>')
     return $sb.ToString()
@@ -5178,9 +5470,17 @@ function Show-SmartConsole {
     $sug = @($r.Sugestoes)
     Write-Host ''
     Write-Host '  R = aplicar as recomendadas (*)   1,3,5 = escolher pelos numeros   ENTER = sair sem alterar' -ForegroundColor Cyan
+    Write-Host '  I 3,5 = ignorar (nao se aplica aqui; sai da pontuacao)   V 3 = voltar a considerar' -ForegroundColor DarkGray
     $ans = Read-Host '  Escolha'
+    if ($ans -match '^\s*([iIvV])\s*([\d,; ]+)$') {
+        $on = ($Matches[1] -match '[iI]')
+        foreach ($p in ($Matches[2] -split '[,; ]+')) {
+            if ($p -match '^\d+$' -and [int]$p -ge 1 -and [int]$p -le $sug.Count) { Set-SmartIgnored -Id $sug[[int]$p - 1].Id -On $on }
+        }
+        return
+    }
     $ids = @()
-    if ($ans -match '^\s*[rR]\s*$') { $ids = @($sug | Where-Object { $_.Recomendada } | ForEach-Object Id) }
+    if ($ans -match '^\s*[rR]\s*$') { $ids = @($sug | Where-Object { $_.Recomendada -and -not $_.Ignorada } | ForEach-Object Id) }
     elseif ($ans -match '\d') {
         foreach ($p in ($ans -split '[,; ]+')) {
             if ($p -match '^\d+$' -and [int]$p -ge 1 -and [int]$p -le $sug.Count) {

@@ -1,4 +1,4 @@
-﻿# Mais Dados | WTS Suite 12.0: resumo
+﻿# Mais Dados | WTS Suite 12.1: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -47,6 +47,18 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
 | Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
 | Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Análise inteligente mais esperta (12.1)
+
+A 12.0 foi revisada (sem erro real encontrado; ganhou proteções extras contra arquivo ausente e falha isolada de uma verificação). A análise agora **cruza sinais** em vez de olhar cada item sozinho:
+
+- **Eventos do Windows (últimos 7 dias):** lê os logs System e Application e liga cada sinal à sugestão certa. Exemplos: erro de heap do Win32k (243) sobe a prioridade do ajuste de heap; travamentos do WinThor (PCSIS*) geram um item com causas prováveis e sobem a exclusão de antivírus; quedas do Spooler sugerem o isolamento de drivers; falta de memória (2004) leva a RAM e o pagefile a Crítico; erros de disco/controladora (129, 153, 7, 51, inclusive VirtIO) viram Crítico; NTFS (55, 98) sugere verificação somente leitura; hora, controlador de domínio, DNS e perfil temporário também são detectados.
+- **Tendência pelo histórico (30 dias):** calcula quantos GB o disco perde por dia e **prevê em quantos dias enche** (14 dias ou menos é Crítico). Também avisa se a RAM em uso vem subindo (possível vazamento).
+- **Ganho estimado:** cada sugestão mostra o que deve render (por exemplo, MB de RAM liberada pelo StorSvc, pelos navegadores ou pelas sessões desconectadas, GB de disco do hiberfil e dos temporários).
+- **Comece por aqui:** as 3 sugestões de maior impacto e menor risco ficam marcadas no topo.
+- **Ignorar:** se algo não se aplica ao seu cenário, clique em **Ignorar**. A suíte lembra disso naquele servidor (`C:\ProgramData\WTS_Suite\analise_ignoradas.json`), o item fica apagado no fim da lista e não desconta na pontuação. **Voltar a considerar** desfaz. No console: `I 3,5` ignora e `V 3` volta.
+- **Sessões desconectadas:** mostra quanta RAM elas seguram agora, e o limite de 8 h sobe de prioridade quando o valor é alto.
+- Cada análise grava um ponto no histórico, então a tendência melhora com o uso.
 
 ## Análise inteligente (12.0)
 
@@ -256,4 +268,4 @@ Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIO
 
 ## Validação
 
-Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup e reanálise). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.
+Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0 e na 12.1, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup, reanálise, eventos, tendência e lista de ignoradas). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.
