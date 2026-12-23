@@ -1,6 +1,6 @@
-﻿# Mais Dados | WTS Suite 12.1: resumo
+﻿# Mais Dados | WTS Suite 12.2: resumo
 
-Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
+Suíte única para servidores WTS/RDS (Windows Server 2012, 2012 R2, 2016, 2019 e 2022, com PowerShell 3.0 ou mais novo, em KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
 **Regra central:** nada roda que interrompa usuários conectados. O script nunca reinicia o servidor, o TermService ou a rede. O Spooler só é reiniciado com aviso e confirmação digitada. Toda otimização tem simulação, backup em JSON e rollback.
 
@@ -8,7 +8,7 @@ Suíte única para servidores WTS/RDS (Windows Server 2016/2019/2022, KVM/OCI/QC
 
 1. Copie para a mesma pasta: `WTS_Suite_GUI.ps1`, `WTS_Suite.ps1`, `WTS_Sessoes.ps1`, `ABRIR_WTS_SUITE.bat`, `ABRIR_WTS_SUITE_CONSOLE.bat` e `ABRIR_GERENCIADOR_SESSOES.bat`. O DiskSpd é opcional e fica em `DiskSpd\amd64\diskspd.exe`.
    Instaladores opcionais também ficam nessa pasta (veja "Instaladores na pasta"). Eles não estão no repositório.
-2. Dê dois cliques em `ABRIR_WTS_SUITE.bat`. Abre a **interface gráfica** e pede elevação sozinha. Nada precisa ser instalado: é WPF do próprio PowerShell 5.1.
+2. Dê dois cliques em `ABRIR_WTS_SUITE.bat`. Abre a **interface gráfica** e pede elevação sozinha. Nada precisa ser instalado: é WPF, que já vem no Windows.
 3. **Na primeira vez em cada servidor, rode Otimização > Simular** e leia o relatório (botão "Abrir relatório" no rodapé) antes de aplicar.
 4. As saídas ficam em `C:\Logs`: log, relatório HTML, backups em `C:\Logs\WTS_Backup`, medições em `C:\Logs\WTS_Snapshots` e ações feitas na tela de sessões em `C:\Logs\WTS_GUI_acoes.log`.
 
@@ -47,6 +47,24 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
 | Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
 | Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Server 2012 e PowerShell 3 (12.2)
+
+A suíte agora roda do **Windows Server 2012 (PowerShell 3)** e **2012 R2 (PowerShell 4)** em diante. Não é preciso instalar o WMF 5.1. No PowerShell 5.1, os comandos de antes continuam em uso.
+
+| O que faltava no 2012 | O que a suíte faz lá |
+|---|---|
+| Compactar (pacote de suporte e coletas) | Usa o ZIP do .NET 4.5, que já vem no Windows |
+| Comparar arquivos na atualização da suíte | Calcula o SHA-256 direto no .NET, em qualquer versão |
+| Parar serviço sem esperar, buscar o Oracle Client até 6 níveis | Alternativas próprias com o mesmo resultado |
+| Tipo de início do serviço (vem vazio) | Lê do registro. Sem isso, um serviço desativado de propósito geraria alerta crítico |
+| Mensagem dos eventos em Windows em português (pode vir vazia) | Lê os eventos em en-US e restaura o idioma em seguida |
+| Detectar VirtIO | Usa a classe WMI equivalente |
+| Defender | Não existe no 2012/2012 R2: as exclusões automáticas não se aplicam |
+
+- **Políticas do Windows 10/2016** (telemetria, Cortana, sugestões, linha do tempo, Game DVR) não são gravadas nem sugeridas no 2012/2012 R2, porque lá não têm efeito.
+- **VirtIO:** pacotes mais novos que o 0.1.240 não atendem o 2012/2012 R2. A suíte bloqueia a instalação e avisa.
+- **Visual:** o 2012 não tem a fonte de ícones do Windows 10. A interface abre igual, sem os ícones do menu.
 
 ## Análise inteligente mais esperta (12.1)
 
@@ -267,5 +285,7 @@ Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIO
 | ServicesPipeTimeout, HeapDeCommit, LanmanServer Size, RemoveWindowsStore, logs do Schannel | Ganho duvidoso ou mascaram problemas |
 
 ## Validação
+
+Na 12.2, os três `.ps1` (e os trechos que a interface roda em segundo plano) foram conferidos contra os perfis de comandos do Server 2012/PowerShell 3 e do 2012 R2/PowerShell 4 do PSScriptAnalyzer, e as alternativas novas foram testadas isoladamente. **Ainda não foi executada em um Server 2012 real.**
 
 Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0 e na 12.1, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup, reanálise, eventos, tendência e lista de ignoradas). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.

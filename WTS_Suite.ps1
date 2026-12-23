@@ -1,8 +1,9 @@
-﻿#requires -version 5.1
+﻿#requires -version 3.0
 <#
 ==============================================================================
  WTS SUITE V12 - OTIMIZACAO, DIAGNOSTICO E REPARO PARA SERVIDORES WTS/RDS
- Windows Server 2016 / 2019 / 2022 - ambientes KVM / OCI / QCOW2
+ Windows Server 2012 / 2012 R2 / 2016 / 2019 / 2022 - ambientes KVM / OCI / QCOW2
+ Requer PowerShell 3.0 ou mais novo (o que ja vem no Server 2012)
  Funciona com RDS nativo e com TSplus.
 ==============================================================================
 
@@ -53,7 +54,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '12.1'
+$script:SuiteVersion = '12.2'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -183,6 +184,80 @@ $script:NoAutoOpen     = $false
 $script:LastHtml       = ''
 $script:LastSupportZip = ''
 $script:QuietLog       = $false
+
+# ==============================================================================
+# COMPATIBILIDADE: SERVER 2012 (PS 3) E 2012 R2 (PS 4)
+# ==============================================================================
+# No PowerShell 5.1 os comandos nativos continuam sendo usados, sem mudanca.
+$script:LegacyPS = ($PSVersionTable.PSVersion.Major -lt 5)
+$script:OsBuild  = 0
+try { $script:OsBuild = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop).CurrentBuildNumber } catch { }
+
+function Test-OsBuild {
+    # Build do Windows: 9200 = 2012, 9600 = 2012 R2, 14393 = 2016. Build desconhecido conta como atual.
+    param([int]$Min)
+    return ($script:OsBuild -eq 0 -or $script:OsBuild -ge $Min)
+}
+
+if ($script:LegacyPS) {
+    # PS 3/4: com o Windows fora do en-US a mensagem do evento pode vir vazia. Le em en-US e restaura.
+    function Get-WinEvent {
+        [CmdletBinding()]
+        param([hashtable]$FilterHashtable, [long]$MaxEvents)
+        $th = [Threading.Thread]::CurrentThread
+        $old = $th.CurrentCulture
+        try {
+            $th.CurrentCulture = New-Object Globalization.CultureInfo('en-US')
+            $found = @(Microsoft.PowerShell.Diagnostics\Get-WinEvent @PSBoundParameters)
+        } finally { $th.CurrentCulture = $old }
+        return $found
+    }
+}
+
+function Get-Sha256 {
+    # Get-FileHash so existe a partir do PS 4
+    param([string]$Path)
+    $sha = New-Object Security.Cryptography.SHA256CryptoServiceProvider
+    $fs = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    try { return ([BitConverter]::ToString($sha.ComputeHash($fs)) -replace '-', '') }
+    finally { $fs.Dispose(); $sha.Dispose() }
+}
+
+function New-ZipFromFolder {
+    # Compress-Archive so existe a partir do PS 5
+    param([string]$Folder, [string]$Zip)
+    if (-not $script:LegacyPS) { Compress-Archive -Path (Join-Path $Folder '*') -DestinationPath $Zip -Force -ErrorAction Stop; return }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force -ErrorAction Stop }
+    [IO.Compression.ZipFile]::CreateFromDirectory($Folder, $Zip)
+}
+
+function Find-FileByDepth {
+    # Get-ChildItem -Depth so existe a partir do PS 5
+    param([string]$Path, [string]$Filter, [int]$Depth, [int]$First)
+    if (-not $script:LegacyPS) { return (Get-ChildItem -LiteralPath $Path -Recurse -Filter $Filter -ErrorAction SilentlyContinue -Depth $Depth | Select-Object -First $First) }
+    $found = @(); $level = @($Path)
+    for ($i = 0; $i -le $Depth -and $level.Count -gt 0; $i++) {
+        $next = @()
+        foreach ($d in $level) {
+            $found += @(Get-ChildItem -LiteralPath $d -Filter $Filter -File -ErrorAction SilentlyContinue)
+            if ($found.Count -ge $First) { return ($found | Select-Object -First $First) }
+            # Nao segue junctions (evita laco)
+            $next += @(Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | ForEach-Object { $_.FullName })
+        }
+        $level = $next
+    }
+    return $found
+}
+
+function Test-VirtioDevice {
+    # Get-PnpDevice nao existe no Server 2012 / 2012 R2: usa a classe WMI equivalente
+    if (Get-Command Get-PnpDevice -ErrorAction SilentlyContinue) {
+        try { if (Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object { $_.InstanceId -match 'VEN_1AF4' } | Select-Object -First 1) { return $true } } catch { }
+        return $false
+    }
+    return [bool](Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -match 'VEN_1AF4' } | Select-Object -First 1)
+}
 
 # ==============================================================================
 # FUNCOES BASICAS: LOG, RESULTADO, AUDITORIA
@@ -444,7 +519,8 @@ function Disable-ServiceSafe {
             Add-Warn "$Name tem dependentes ativos ($(($deps | ForEach-Object Name) -join ', ')). Desativado, mas nao parado agora (para no proximo reboot)."
         } else {
             try {
-                Stop-Service -Name $Name -Force -NoWait -ErrorAction Stop
+                # -NoWait so existe no PS 5; Stop() tambem volta sem esperar
+                if ($script:LegacyPS) { $svc.Stop() } else { Stop-Service -Name $Name -Force -NoWait -ErrorAction Stop }
                 $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
             } catch {
                 Add-Warn "$Name nao parou em 20 s (fica desativado no proximo boot): $($_.Exception.Message)"
@@ -614,27 +690,35 @@ function Opt-ScheduledTasks {
 }
 
 function Opt-MachinePolicies {
-    $dc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
-    Set-RegValue $dc 'AllowTelemetry' 0 -Item 'Telemetria (AllowTelemetry=0)' | Out-Null
-    Set-RegValue $dc 'DoNotShowFeedbackNotifications' 1 -Item 'Sem pedidos de feedback' | Out-Null
+    # Politicas do Windows 10/2016+ nao tem efeito no Server 2012 / 2012 R2: la nem sao gravadas nem sugeridas
+    $w10 = Test-OsBuild 14393
+    if ($w10) {
+        $dc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+        Set-RegValue $dc 'AllowTelemetry' 0 -Item 'Telemetria (AllowTelemetry=0)' | Out-Null
+        Set-RegValue $dc 'DoNotShowFeedbackNotifications' 1 -Item 'Sem pedidos de feedback' | Out-Null
+    } else { Write-Log '  - Telemetria, Cortana, sugestoes, linha do tempo e Game DVR: nao existem neste Windows' 'DarkGray' }
 
     $ws = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search'
-    Set-RegValue $ws 'AllowCortana' 0 -Item 'Cortana desativada' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $ws 'AllowCloudSearch' 0 -Item 'Busca na nuvem desativada' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $ws 'DisableWebSearch' 1 -Item 'Busca web no Iniciar desativada' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $ws 'ConnectedSearchUseWeb' 0 -Item 'Resultados web na busca desativados' -Effect 'Proximo logon' | Out-Null
+    if ($w10) {
+        Set-RegValue $ws 'AllowCortana' 0 -Item 'Cortana desativada' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue $ws 'AllowCloudSearch' 0 -Item 'Busca na nuvem desativada' -Effect 'Proximo logon' | Out-Null
+    }
+    if (Test-OsBuild 9600) {   # busca web no Iniciar: 2012 R2 em diante
+        Set-RegValue $ws 'DisableWebSearch' 1 -Item 'Busca web no Iniciar desativada' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue $ws 'ConnectedSearchUseWeb' 0 -Item 'Resultados web na busca desativados' -Effect 'Proximo logon' | Out-Null
+    }
 
-    $cc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
-    Set-RegValue $cc 'DisableWindowsConsumerFeatures' 1 -Item 'Sem apps/sugestoes da Microsoft' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $cc 'DisableSoftLanding' 1 -Item 'Sem dicas do Windows' -Effect 'Proximo logon' | Out-Null
-
-    $sy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
-    Set-RegValue $sy 'EnableActivityFeed' 0 -Item 'Linha do tempo desativada' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $sy 'PublishUserActivities' 0 -Item 'Historico de atividades desativado' -Effect 'Proximo logon' | Out-Null
-    Set-RegValue $sy 'UploadUserActivities' 0 -Item 'Envio de atividades desativado' -Effect 'Proximo logon' | Out-Null
-
-    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 -Item 'ID de publicidade desativado' | Out-Null
-    Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR' 0 -Item 'Game Bar/DVR desativado' -Effect 'Proximo logon' | Out-Null
+    if ($w10) {
+        $cc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+        Set-RegValue $cc 'DisableWindowsConsumerFeatures' 1 -Item 'Sem apps/sugestoes da Microsoft' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue $cc 'DisableSoftLanding' 1 -Item 'Sem dicas do Windows' -Effect 'Proximo logon' | Out-Null
+        $sy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+        Set-RegValue $sy 'EnableActivityFeed' 0 -Item 'Linha do tempo desativada' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue $sy 'PublishUserActivities' 0 -Item 'Historico de atividades desativado' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue $sy 'UploadUserActivities' 0 -Item 'Envio de atividades desativado' -Effect 'Proximo logon' | Out-Null
+        Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1 -Item 'ID de publicidade desativado' | Out-Null
+        Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR' 0 -Item 'Game Bar/DVR desativado' -Effect 'Proximo logon' | Out-Null
+    }
     Set-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableFirstLogonAnimation' 0 -Item 'Sem animacao no 1o logon (logon mais rapido)' -Effect 'Proximo 1o logon' | Out-Null
     Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Server\ServerManager' 'DoNotOpenAtLogon' 1 -Item 'Server Manager nao abre no logon de admins' -Effect 'Proximo logon' | Out-Null
 }
@@ -761,6 +845,7 @@ function Opt-DefaultUserProfile {
         $cdm = "$root\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"
         foreach ($n in @('SilentInstalledAppsEnabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','PreInstalledAppsEnabled',
                          'OemPreInstalledAppsEnabled','SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-310093Enabled')) {
+            if (-not (Test-OsBuild 14393)) { break }   # conteudo sugerido so existe do Windows 10/2016 em diante
             Set-RegValue $cdm $n 0 -Item "Sem conteudo sugerido ($n)" -Effect $fx -NoBackup | Out-Null
         }
         Set-RegValue "$root\Software\Policies\Microsoft\Windows\Explorer" 'DisableThumbsDBOnNetworkFolders' 1 -Item 'Sem thumbs.db em pastas de rede' -Effect $fx -NoBackup | Out-Null
@@ -1271,7 +1356,7 @@ function Aud-Oracle {
     $found = $false
     foreach ($p in @('C:\Oracle', 'C:\app', 'C:\Program Files\Oracle', 'C:\Program Files (x86)\Oracle')) {
         if (-not (Test-Path -LiteralPath $p)) { continue }
-        $oci = Get-ChildItem -LiteralPath $p -Recurse -Filter 'oci.dll' -ErrorAction SilentlyContinue -Depth 6 | Select-Object -First 3
+        $oci = Find-FileByDepth -Path $p -Filter 'oci.dll' -Depth 6 -First 3
         foreach ($o in $oci) {
             $found = $true
             $bits = if ($o.FullName -match 'x86|32') { '(32 bits?)' } else { '' }
@@ -2235,7 +2320,7 @@ function Diag-SlowLogon {
         try { & $collect[$k] | Out-File -LiteralPath (Join-Path $out $k) -Encoding UTF8 -Width 300 } catch { "ERRO: $($_.Exception.Message)" | Out-File -LiteralPath (Join-Path $out $k) }
     }
     try {
-        Compress-Archive -Path (Join-Path $out '*') -DestinationPath "$out.zip" -Force -ErrorAction Stop
+        New-ZipFromFolder -Folder $out -Zip "$out.zip"
         Add-Audit $sec 'Coleta para analise' 'INFO' "$out.zip"
     } catch { Add-Audit $sec 'Coleta para analise' 'INFO' $out }
 }
@@ -2571,7 +2656,7 @@ function New-SupportPackage {
     $collect = [ordered]@{
         'sistema.txt'   = { & systeminfo.exe 2>&1 }
         'sessoes.txt'   = { & qwinsta.exe 2>&1; ''; & quser.exe 2>&1 }
-        'servicos.txt'  = { Get-Service | Sort-Object Status, Name | Format-Table Status, Name, DisplayName, StartType -AutoSize | Out-String -Width 300 }
+        'servicos.txt'  = { Get-Service | Sort-Object Status, Name | Format-Table Status, Name, DisplayName, @{ n = 'StartType'; e = { $i = Get-SvcStartInfo $_.Name; if ($i) { Convert-StartText $i.Start $i.Delayed } } } -AutoSize | Out-String -Width 300 }
         'programas.txt' = { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName | Sort-Object DisplayName | Format-Table DisplayName, DisplayVersion, Publisher, InstallDate -AutoSize | Out-String -Width 300 }
         'hotfixes.txt'  = { Get-HotFix -ErrorAction SilentlyContinue | Sort-Object InstalledOn -Descending | Format-Table HotFixID, Description, InstalledOn -AutoSize | Out-String -Width 200 }
         'rede.txt'      = { & ipconfig.exe /all 2>&1 }
@@ -2582,7 +2667,7 @@ function New-SupportPackage {
         try { & $collect[$k] | Out-File -LiteralPath (Join-Path $dir $k) -Encoding UTF8 -Width 300 } catch { "ERRO: $($_.Exception.Message)" | Out-File -LiteralPath (Join-Path $dir $k) }
     }
     $zip = "$dir.zip"
-    Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip -Force -ErrorAction Stop
+    New-ZipFromFolder -Folder $dir -Zip $zip
     Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
     $mb = [Math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)
     Add-Audit 'Pacote de suporte' 'Arquivo' 'OK' "$zip ($mb MB). Contem nomes do servidor e de usuarios: revise antes de enviar. Nao inclui a copia da hive Default nem senhas."
@@ -3466,7 +3551,9 @@ function Send-TeamsAlert {
         })
     }
     $json = ConvertTo-Json -InputObject $payload -Depth 10
-    Invoke-RestMethod -Uri $Url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 30 -UseBasicParsing | Out-Null
+    $req = @{ Uri = $Url; Method = 'Post'; ContentType = 'application/json; charset=utf-8'; Body = [Text.Encoding]::UTF8.GetBytes($json); TimeoutSec = 30 }
+    if (-not $script:LegacyPS) { $req.UseBasicParsing = $true }
+    Invoke-RestMethod @req | Out-Null
 }
 
 function Send-EmailAlert {
@@ -3523,7 +3610,9 @@ function Get-AlertConditions {
     if ($c.SessoesMax -gt 0 -and $m.Sessoes -ge $c.SessoesMax) { [void]$list.Add([pscustomobject]@{ Key = 'sess'; Level = 'warning'; Text = "$($m.Sessoes) sessoes (limite $($c.SessoesMax))" }) }
     foreach ($sn in @($c.ServicosCriticos)) {
         $s = Get-Service -Name $sn -ErrorAction SilentlyContinue
-        if ($s -and $s.Status -ne 'Running' -and $s.StartType -ne 'Disabled') { [void]$list.Add([pscustomobject]@{ Key = "svc_$sn"; Level = 'critical'; Text = "Servico $($s.DisplayName) ($sn) esta $($s.Status)" }) }
+        # Le do registro: a propriedade StartType do Get-Service vem vazia no Server 2012
+        $si = Get-SvcStartInfo $sn
+        if ($s -and $s.Status -ne 'Running' -and -not ($si -and $si.Start -eq 4)) { [void]$list.Add([pscustomobject]@{ Key = "svc_$sn"; Level = 'critical'; Text = "Servico $($s.DisplayName) ($sn) esta $($s.Status)" }) }
     }
     return @($list)
 }
@@ -3766,7 +3855,7 @@ function Get-SuiteUpdateInfo {
         $r = Join-Path $src $f
         if (-not (Test-Path -LiteralPath $r)) { continue }
         $l = Join-Path $here $f
-        $diff = (-not (Test-Path -LiteralPath $l)) -or ((Get-FileHash -LiteralPath $r -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $l -Algorithm SHA256).Hash)
+        $diff = (-not (Test-Path -LiteralPath $l)) -or ((Get-Sha256 $r) -ne (Get-Sha256 $l))
         if ($diff) { $o.Arquivos += $f }
     }
     $o.Disponivel = ($o.Remota -gt $o.Local) -and $o.Arquivos.Count -gt 0
@@ -4146,6 +4235,13 @@ function Get-InstalledProgram {
 }
 
 
+function Test-VirtioVersionForOs {
+    # Pacotes virtio-win depois do 0.1.240 deixaram de aceitar o Server 2012 / 2012 R2
+    param([string]$Version)
+    if (Test-OsBuild 14393) { return $true }
+    try { return ([version]$Version -lt [version]'0.1.241') } catch { return $false }
+}
+
 function Get-LocalInstallers {
     $dir = $basePath
     $list = @()
@@ -4164,13 +4260,13 @@ function Get-LocalInstallers {
         $have = @(Get-InstalledProgram 'Virtio-win|virtio-win-guest-tools|Virtio-win-driver-installer') | Sort-Object { try { [version]$_.Versao } catch { [version]'0.0' } } -Descending | Select-Object -First 1
         $same = $false
         if ($have -and $ver) { try { $same = ([version]$have.Versao -ge [version]$ver) } catch { $same = ($have.Versao -eq $ver) } }
-        $kvm = $false
-        try { $kvm = [bool](Get-PnpDevice -PresentOnly -ErrorAction Stop | Where-Object { $_.InstanceId -match 'VEN_1AF4' } | Select-Object -First 1) } catch { }
+        $kvm = Test-VirtioDevice
         if (-not $kvm) { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue; $kvm = "$($cs.Manufacturer) $($cs.Model)" -match 'QEMU|Red Hat|oVirt|KVM|Nutanix|OpenStack' }
         $sess = Get-SessionSummary
         $ok = $true; $why = ''
         if ($same) { $why = "Ja instalado: $($have.Nome) $($have.Versao)" }
         elseif (-not $kvm) { $ok = $false; $why = 'Este servidor nao parece ser VM KVM/QEMU (nenhum dispositivo VirtIO). Nao instalado.' }
+        elseif (-not (Test-VirtioVersionForOs $ver)) { $ok = $false; $why = "O pacote $ver nao atende o Server 2012 / 2012 R2. Use o virtio-win 0.1.240 ou anterior neste servidor. Nao instalado." }
         elseif ($sess.Total -gt 0 -and -not $VirtIOIgnoreSessions) { $ok = $false; $why = "Bloqueado: $($sess.Total) sessao(oes) conectada(s). O instalador atualiza o driver de rede (NetKVM): a placa reinicia e o RDP de todos CAI por alguns segundos. Rode sem usuarios (madrugada/manutencao)." }
         else { $why = $(if ($have) { "Atualiza $($have.Nome) $($have.Versao) para $ver" } else { 'Nao instalado' }) }
         $list += [pscustomobject]@{ Tipo = 'EXE'; Arquivo = $f.Name; Caminho = $f.FullName; Descricao = "VirtIO guest tools $ver"

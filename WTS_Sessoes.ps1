@@ -1,4 +1,4 @@
-﻿#requires -version 5.1
+﻿#requires -version 3.0
 <#
 ==============================================================================
  WTS SUITE V11 - GERENCIADOR DE SESSOES (janela WinForms, sem instalar nada)

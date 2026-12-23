@@ -1,4 +1,4 @@
-﻿#requires -version 5.1
+﻿#requires -version 3.0
 <#
 ==============================================================================
  MAIS DADOS | WTS SUITE - INTERFACE GRAFICA (WPF, sem instalar nada)
@@ -82,7 +82,7 @@ $Theme = [ordered]@{
 $Pal = $Theme
 $BrandName = 'Mais Dados'
 
-# Icones (fonte Segoe MDL2 Assets, nativa do Windows 10 / Server 2016+). Sem a fonte, os icones sao omitidos.
+# Icones (fonte Segoe MDL2 Assets, nativa do Windows 10 / Server 2016+). No Server 2012 / 2012 R2 nao ha a fonte: os icones sao omitidos.
 $HasIconFont = $false
 try { $HasIconFont = [bool]([System.Windows.Media.Fonts]::SystemFontFamilies | Where-Object { $_.Source -eq 'Segoe MDL2 Assets' } | Select-Object -First 1) } catch { }
 $IconFont = if ($HasIconFont) { 'Segoe MDL2 Assets' } else { 'Segoe UI' }
