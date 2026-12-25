@@ -54,7 +54,7 @@ param(
     [switch]$Yes
 )
 $SuitePath = $PSCommandPath
-$script:SuiteVersion = '12.2'
+$script:SuiteVersion = '13.0'
 
 # ==============================================================================
 # FLAGS DE CONFIGURACAO  ($true = executa / $false = nao executa)
@@ -3418,7 +3418,7 @@ function Get-TrendSvg {
     $vals = @($pts | ForEach-Object { [double]$_.$Field })
     $max = if ($FixedMax -gt 0) { $FixedMax } else { [Math]::Max(1, [Math]::Ceiling(($vals | Measure-Object -Maximum).Maximum * 1.15)) }
     if ($null -ne $Threshold -and $FixedMax -le 0) { $max = [Math]::Max($max, [Math]::Ceiling([double]$Threshold * 1.15)) }
-    $t0 = $pts[0].Data.Ticks; $t1 = $pts[-1].Data.Ticks; $span = [Math]::Max(1, $t1 - $t0)
+    $t0 = $pts[0].Data.Ticks; $t1 = $pts[-1].Data.Ticks; $span = [Math]::Max([double]1, [double]($t1 - $t0))
     $ink = if ($Light) { '#1f2328' } else { '#e6edf3' }; $muted = if ($Light) { '#59636e' } else { '#8b949e' }
     $grid = if ($Light) { '#e5e7eb' } else { '#21262d' }; $line = if ($Light) { '#1D63D6' } else { '#58a6ff' }
     $warn = if ($Light) { '#b45309' } else { '#d29922' }; $bg = if ($Light) { '#ffffff' } else { '#161b22' }
@@ -3432,7 +3432,7 @@ function Get-TrendSvg {
         [void]$sb.Append("<line x1='$L' x2='$($W - $R)' y1='$y' y2='$y' stroke='$grid' stroke-width='1'/><text x='$($L - 6)' y='$($y + 4)' font-size='10' fill='$muted' text-anchor='end'>$lab</text>")
     }
     if ($null -ne $Threshold) {
-        $ty = [Math]::Round($T + $ph - [Math]::Min(1, [double]$Threshold / $max) * $ph, 1)
+        $ty = [Math]::Round($T + $ph - [Math]::Min([double]1, [double]$Threshold / $max) * $ph, 1)
         [void]$sb.Append("<line x1='$L' x2='$($W - $R)' y1='$ty' y2='$ty' stroke='$warn' stroke-width='1' stroke-dasharray='4 3'/>")
         [void]$sb.Append("<text x='$($W - $R)' y='$($ty - 4)' font-size='10' fill='$muted' text-anchor='end'>$(HtmlEnc $ThresholdLabel)</text>")
     }
@@ -3440,7 +3440,7 @@ function Get-TrendSvg {
     $dots = New-Object System.Text.StringBuilder
     for ($i = 0; $i -lt $pts.Count; $i++) {
         $x = [Math]::Round($L + ($pts[$i].Data.Ticks - $t0) / $span * $pw, 1)
-        $y = [Math]::Round($T + $ph - [Math]::Min(1, $vals[$i] / $max) * $ph, 1)
+        $y = [Math]::Round($T + $ph - [Math]::Min([double]1, [double]($vals[$i] / $max)) * $ph, 1)
         [void]$coords.Add(("{0},{1}" -f $x.ToString($script:Inv), $y.ToString($script:Inv)))
         if ($pts.Count -le 120 -or $i % [Math]::Ceiling($pts.Count / 120) -eq 0 -or $i -eq $pts.Count - 1) {
             [void]$dots.Append("<circle cx='$($x.ToString($script:Inv))' cy='$($y.ToString($script:Inv))' r='6' fill='transparent'><title>$($pts[$i].Data.ToString('dd/MM HH:mm')): $(Format-Inv $vals[$i])$Unit</title></circle>")

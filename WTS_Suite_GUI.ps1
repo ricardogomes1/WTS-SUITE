@@ -9,9 +9,10 @@
  Identidade visual
    - Cores: tabela $Theme logo abaixo (um lugar so para trocar a paleta).
    - Logo: Configuracoes > Empresa > Logo (PNG/JPG). Sem logo configurado, usa
-     logo.png / logo_maisdados.png da pasta da suite; sem nenhum, desenha a
+     logo.png / logo_maisdados.png da pasta da suíte; sem nenhum, desenha a
      marca "mais dados" em vetor.
-   - Sem sombras, transparencias nem animacoes: leve para rodar dentro de RDP.
+   - Tema claro ou escuro (botao da lua na barra superior; fica salvo por usuario).
+   - Sem sombras nem animacoes: leve para rodar dentro de RDP.
 ==============================================================================
 #>
 param()
@@ -33,7 +34,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 $LibPath = Join-Path $PSScriptRoot 'WTS_Suite.ps1'
 $LogRoot = 'C:\Logs'
 if (-not (Test-Path -LiteralPath $LibPath)) {
-    [System.Windows.MessageBox]::Show("WTS_Suite.ps1 nao encontrado em $PSScriptRoot. Mantenha os dois arquivos na mesma pasta.", 'WTS Suite', 'OK', 'Error') | Out-Null
+    [System.Windows.MessageBox]::Show("WTS_Suite.ps1 não encontrado em $PSScriptRoot. Mantenha os dois arquivos na mesma pasta.", 'WTS Suite', 'OK', 'Error') | Out-Null
     exit 1
 }
 if (-not (Test-Path -LiteralPath $LogRoot)) { New-Item -ItemType Directory -Path $LogRoot -Force | Out-Null }
@@ -52,40 +53,106 @@ $sync = [hashtable]::Synchronized(@{
 # ------------------------------------------------------------------------------
 # Tema (paleta unica: troque aqui para ajustar as cores da marca)
 # ------------------------------------------------------------------------------
+$PrefFile = Join-Path $env:LOCALAPPDATA 'WTS_Suite\tema.txt'
+$DarkMode = $false
+try { if (Test-Path -LiteralPath $PrefFile) { $DarkMode = ((Get-Content -LiteralPath $PrefFile -Raw) -match 'escuro') } } catch { }
 $Theme = [ordered]@{
-    Bg          = '#1A2438'   # fundo da area de conteudo
-    Sidebar     = '#141D2F'   # menu lateral
-    Surface     = '#222D44'   # cartoes e secoes
-    Surface2    = '#28344D'   # cabecalho de tabela, hover
-    Raised      = '#2D3A56'   # botoes secundarios
-    RaisedHover = '#354462'
-    Border      = '#3B4966'
-    BorderSoft  = '#303C57'
-    Text        = '#E2E8F1'
-    TextStrong  = '#FFFFFF'
-    TextDim     = '#A6B3C9'
-    TextFaint   = '#7D8BA4'
-    Accent      = '#2F8CFF'   # azul da marca
-    AccentHover = '#4C9DFF'
-    AccentDeep  = '#1D63D6'
-    AccentSoft  = '#1F3B66'
+    Bg          = '#F7F9FD'   # fundo da area de conteudo
+    Frame       = '#EEF3FA'   # moldura dos blocos
+    Surface     = '#FFFFFF'   # miolo dos blocos
+    Surface2    = '#F1F5FB'   # cabecalho de tabela, hover
+    RowAlt      = '#FAFBFE'   # linha alternada de tabela
+    Raised      = '#FFFFFF'   # botoes secundarios
+    RaisedHover = '#F3F6FC'
+    Track       = '#E3E9F4'   # trilho das barras
+    Border      = '#D5DEEC'
+    BorderSoft  = '#DDE5F1'
+    Text        = '#2B3654'
+    TextStrong  = '#141D38'
+    TextDim     = '#56627F'
+    TextFaint   = '#6B7792'
+    Accent      = '#1E44D8'   # azul da marca
+    AccentHover = '#3359EA'
+    AccentDeep  = '#1735B0'
+    Primary     = '#1E44D8'   # botao principal
+    PrimaryHover = '#3359EA'
+    AccentSoft  = '#E6EDFE'
     Accent2     = '#16B8A6'   # verde-agua (segunda cor da marca)
-    Ok          = '#34C77B'
-    Warn        = '#F0B429'
-    Crit        = '#F2555A'
-    Info        = '#38BDF8'
-    DangerBg    = '#3A1E2A'
-    DangerLine  = '#E5484D'
-    DangerText  = '#FFB4B0'
-    LogBg       = '#131B2B'
+    Area        = '#DDE3F9'   # area sob a linha do grafico
+    Ok          = '#1B7F50'   # texto; os *Fill sao para barras, rosca e pontos
+    Warn        = '#A85A00'
+    Crit        = '#C6262E'
+    Info        = '#1F63C8'
+    OkFill      = '#2FAE74'
+    WarnFill    = '#EDA100'
+    CritFill    = '#E5484D'
+    InfoFill    = '#4A8CF0'
+    LowFill     = '#9AA8C4'
+    OkSoft      = '#E5F6ED'
+    WarnSoft    = '#FFF3E2'
+    CritSoft    = '#FEECEB'
+    InfoSoft    = '#E8F1FD'
+    DangerBg    = '#FEECEB'
+    DangerHover = '#FBDAD8'
+    DangerLine  = '#F0A9A6'
+    DangerText  = '#B3202A'
+    LogBg       = '#101B3C'
+    Side1 = '#0A1659'; Side2 = '#13408F'; Side3 = '#1963B7'; Side4 = '#21339A'; Side5 = '#2B299C'
+}
+if ($DarkMode) {
+    $dk = @{
+        Bg = '#131B2E'; Frame = '#1B253C'; Surface = '#222D47'; Surface2 = '#2A3654'; RowAlt = '#253049'; Raised = '#2D3A5A'; RaisedHover = '#364569'; Track = '#34415F'
+        Border = '#3B4968'; BorderSoft = '#2F3B58'; Text = '#E2E8F1'; TextStrong = '#FFFFFF'; TextDim = '#ABB7CE'; TextFaint = '#8E9BB6'
+        Accent = '#6C9BFF'; AccentHover = '#8CB1FF'; AccentDeep = '#2F5FE0'; Primary = '#2F5FE0'; PrimaryHover = '#4474F2'; AccentSoft = '#263A6B'; Area = '#2A3A66'
+        Ok = '#4FD08F'; Warn = '#F2B84B'; Crit = '#FF8286'; Info = '#7FB2FF'
+        OkSoft = '#1B3B33'; WarnSoft = '#40331F'; CritSoft = '#432736'; InfoSoft = '#243A62'
+        DangerBg = '#432736'; DangerHover = '#543042'; DangerLine = '#8A4650'; DangerText = '#FFB4B0'; LogBg = '#0C1326'
+        Side1 = '#070E38'; Side2 = '#0D2A60'; Side3 = '#11437E'; Side4 = '#17246C'; Side5 = '#1D1C6C'
+    }
+    foreach ($k in @($dk.Keys)) { $Theme[$k] = $dk[$k] }
 }
 $Pal = $Theme
 $BrandName = 'Mais Dados'
 
-# Icones (fonte Segoe MDL2 Assets, nativa do Windows 10 / Server 2016+). No Server 2012 / 2012 R2 nao ha a fonte: os icones sao omitidos.
-$HasIconFont = $false
-try { $HasIconFont = [bool]([System.Windows.Media.Fonts]::SystemFontFamilies | Where-Object { $_.Source -eq 'Segoe MDL2 Assets' } | Select-Object -First 1) } catch { }
-$IconFont = if ($HasIconFont) { 'Segoe MDL2 Assets' } else { 'Segoe UI' }
+# Icones em vetor (Lucide, licenca ISC). Nao dependem de fonte: aparecem iguais do Server 2012 em diante.
+$IconPaths = @{
+    house    = 'M15 21 V13 A1 1 0 0 0 14 12 H10 A1 1 0 0 0 9 13 V21 M3 10 A2 2 0 0 1 3.709 8.472 L10.709 2.472 A2 2 0 0 1 13.291 2.472 L20.291 8.472 A2 2 0 0 1 21 10 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 Z'
+    spark    = 'M11.017 2.814 A1 1 0 0 1 12.983 2.814 L14.034 8.372 A2 2 0 0 0 15.628 9.966 L21.186 11.017 A1 1 0 0 1 21.186 12.983 L15.628 14.034 A2 2 0 0 0 14.034 15.628 L12.983 21.186 A1 1 0 0 1 11.017 21.186 L9.966 15.628 A2 2 0 0 0 8.372 14.034 L2.814 12.983 A1 1 0 0 1 2.814 11.017 L8.372 9.966 A2 2 0 0 0 9.966 8.372 Z M20 2 V6 M22 4 H18 M2 20 A2 2 0 1 0 6 20 A2 2 0 1 0 2 20 Z'
+    pulse    = 'M22 12 H19.52 A2 2 0 0 0 17.59 13.46 L15.24 21.82 A0.25 0.25 0 0 1 14.76 21.82 L9.24 2.18 A0.25 0.25 0 0 0 8.76 2.18 L6.41 10.54 A2 2 0 0 1 4.49 12 H2'
+    users    = 'M16 21 V19 A4 4 0 0 0 12 15 H6 A4 4 0 0 0 2 19 V21 M16 3.128 A4 4 0 0 1 16 10.872 M22 21 V19 A4 4 0 0 0 19 15.13 M5 7 A4 4 0 1 0 13 7 A4 4 0 1 0 5 7 Z'
+    zap      = 'M15.914 4 A1.5 1.5 0 0 0 13.44 2.439 L4.44 11.439 A1.5 1.5 0 0 0 5.5 14 H9.502 A0.5 0.5 0 0 1 9.973 14.666 L8.086 20 A1.5 1.5 0 0 0 10.561 21.56 L19.561 12.56 A1.5 1.5 0 0 0 18.5 10 H14.503 A0.5 0.5 0 0 1 14.031 9.333 Z'
+    layers   = 'M12.83 2.18 A2 2 0 0 0 11.17 2.18 L2.6 6.08 A1 1 0 0 0 2.6 7.91 L11.18 11.82 A2 2 0 0 0 12.84 11.82 L21.42 7.92 A1 1 0 0 0 21.42 6.09 Z M2 12 A1 1 0 0 0 2.58 12.91 L11.18 16.82 A2 2 0 0 0 12.83 16.82 L21.41 12.92 A1 1 0 0 0 22 12 M2 17 A1 1 0 0 0 2.58 17.91 L11.18 21.82 A2 2 0 0 0 12.83 21.82 L21.41 17.92 A1 1 0 0 0 22 17'
+    wrench   = 'M14.7 6.3 A1 1 0 0 0 14.7 7.7 L16.3 9.3 A1 1 0 0 0 17.7 9.3 L20.806 6.195 C21.126 5.873 21.669 5.975 21.789 6.413 A6 6 0 0 1 13.53 13.47 L5.62 21.38 A1 1 0 0 1 2.621 18.38 L10.531 10.47 A6 6 0 0 1 17.588 2.211 C18.026 2.331 18.128 2.873 17.807 3.195 Z'
+    globe    = 'M2 12 A10 10 0 1 0 22 12 A10 10 0 1 0 2 12 Z M12 2 A14.5 14.5 0 0 0 12 22 A14.5 14.5 0 0 0 12 2 M2 12 H22'
+    search   = 'M21 21 L16.66 16.66 M3 11 A8 8 0 1 0 19 11 A8 8 0 1 0 3 11 Z'
+    shield   = 'M20 13 C20 18 16.5 20.5 12.34 21.95 A1 1 0 0 1 11.67 21.94 C7.5 20.5 4 18 4 13 V6 A1 1 0 0 1 5 5 C7 5 9.5 3.8 11.24 2.28 A1.17 1.17 0 0 1 12.76 2.28 C14.51 3.81 17 5 19 5 A1 1 0 0 1 20 6 Z M9 12 L11 14 L15 10'
+    usercog  = 'M14.305 19.53 L15.228 19.148 M15.228 16.852 L14.305 16.469 M16.852 15.228 L16.469 14.305 M16.852 20.772 L16.469 21.696 M19.148 15.228 L19.531 14.305 M19.53 21.696 L19.148 20.772 M2 21 A8 8 0 0 1 12.434 13.38 M20.772 16.852 L21.696 16.469 M20.772 19.148 L21.696 19.531 M5 8 A5 5 0 1 0 15 8 A5 5 0 1 0 5 8 Z M15 18 A3 3 0 1 0 21 18 A3 3 0 1 0 15 18 Z'
+    tools    = 'M3 3 H21 A1 1 0 0 1 22 4 V7 A1 1 0 0 1 21 8 H3 A1 1 0 0 1 2 7 V4 A1 1 0 0 1 3 3 Z M4 8 V19 A2 2 0 0 0 6 21 H18 A2 2 0 0 0 20 19 V8 M10 12 H14'
+    gear     = 'M9.671 4.136 A2.34 2.34 0 0 1 14.33 4.136 A2.34 2.34 0 0 0 17.649 6.051 A2.34 2.34 0 0 1 19.979 10.084 A2.34 2.34 0 0 0 19.979 13.915 A2.34 2.34 0 0 1 17.649 17.948 A2.34 2.34 0 0 0 14.33 19.863 A2.34 2.34 0 0 1 9.671 19.863 A2.34 2.34 0 0 0 6.351 17.948 A2.34 2.34 0 0 1 4.021 13.915 A2.34 2.34 0 0 0 4.021 10.084 A2.34 2.34 0 0 1 6.35 6.051 A2.34 2.34 0 0 0 9.669 4.136 M9 12 A3 3 0 1 0 15 12 A3 3 0 1 0 9 12 Z'
+    left     = 'M15 18 L9 12 L15 6'
+    right    = 'M9 18 L15 12 L9 6'
+    up       = 'M18 15 L12 9 L6 15'
+    down     = 'M6 9 L12 15 L18 9'
+    moon     = 'M20.985 12.486 A9 9 0 1 1 11.512 3.014 C11.917 2.992 12.129 3.474 11.914 3.817 A6 6 0 0 0 20.182 12.085 C20.526 11.87 21.007 12.081 20.985 12.486'
+    sun      = 'M8 12 A4 4 0 1 0 16 12 A4 4 0 1 0 8 12 Z M12 2 V4 M12 20 V22 M4.93 4.93 L6.34 6.34 M17.66 17.66 L19.07 19.07 M2 12 H4 M20 12 H22 M6.34 17.66 L4.93 19.07 M19.07 4.93 L17.66 6.34'
+    bell     = 'M10.268 21 A2 2 0 0 0 13.732 21 M3.262 15.326 A1 1 0 0 0 4 17 H20 A1 1 0 0 0 20.74 15.327 C19.41 13.956 18 12.499 18 8 A6 6 0 0 0 6 8 C6 12.499 4.589 13.956 3.262 15.326'
+    warn     = 'M21.73 18 L13.73 4 A2 2 0 0 0 10.25 4 L2.25 18 A2 2 0 0 0 4 21 H20 A2 2 0 0 0 21.73 18 M12 9 V13 M12 17 H12.01'
+    target   = 'M2 12 A10 10 0 1 0 22 12 A10 10 0 1 0 2 12 Z M6 12 A6 6 0 1 0 18 12 A6 6 0 1 0 6 12 Z M10 12 A2 2 0 1 0 14 12 A2 2 0 1 0 10 12 Z'
+    server   = 'M4 2 H20 A2 2 0 0 1 22 4 V8 A2 2 0 0 1 20 10 H4 A2 2 0 0 1 2 8 V4 A2 2 0 0 1 4 2 Z M4 14 H20 A2 2 0 0 1 22 16 V20 A2 2 0 0 1 20 22 H4 A2 2 0 0 1 2 20 V16 A2 2 0 0 1 4 14 Z M6 6 L6.01 6 M6 18 L6.01 18'
+    refresh  = 'M21 12 A9 9 0 1 1 12 3 C14.52 3 16.93 4 18.74 5.74 L21 8 M21 3 V8 H16'
+    download = 'M12 15 V3 M21 15 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 V15 M7 10 L12 15 L17 10'
+    file     = 'M6 22 A2 2 0 0 1 4 20 V4 A2 2 0 0 1 6 2 H14 A2.4 2.4 0 0 1 15.704 2.706 L19.292 6.294 A2.4 2.4 0 0 1 20 8 V20 A2 2 0 0 1 18 22 Z M14 2 V7 A1 1 0 0 0 15 8 H20 M10 9 H8 M16 13 H8 M16 17 H8'
+    term     = 'M12 19 H20 M4 17 L10 11 L4 5'
+    info     = 'M2 12 A10 10 0 1 0 22 12 A10 10 0 1 0 2 12 Z M12 16 V12 M12 8 H12.01'
+    cpu      = 'M12 20 V22 M12 2 V4 M17 20 V22 M17 2 V4 M2 12 H4 M2 17 H4 M2 7 H4 M20 12 H22 M20 17 H22 M20 7 H22 M7 20 V22 M7 2 V4 M6 4 H18 A2 2 0 0 1 20 6 V18 A2 2 0 0 1 18 20 H6 A2 2 0 0 1 4 18 V6 A2 2 0 0 1 6 4 Z M9 8 H15 A1 1 0 0 1 16 9 V15 A1 1 0 0 1 15 16 H9 A1 1 0 0 1 8 15 V9 A1 1 0 0 1 9 8 Z'
+    check    = 'M2 12 A10 10 0 1 0 22 12 A10 10 0 1 0 2 12 Z M16 9 L10.5 14.5 L8 12'
+    power    = 'M12 2 V12 M18.4 6.6 A9 9 0 1 1 5.63 6.64'
+    save     = 'M15.2 3 A2 2 0 0 1 16.6 3.6 L20.4 7.4 A2 2 0 0 1 21 8.8 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 Z M17 21 V14 A1 1 0 0 0 16 13 H8 A1 1 0 0 0 7 14 V21 M7 3 V7 A1 1 0 0 0 8 8 H15'
+    monitor  = 'M4 3 H20 A2 2 0 0 1 22 5 V15 A2 2 0 0 1 20 17 H4 A2 2 0 0 1 2 15 V5 A2 2 0 0 1 4 3 Z M8 21 L16 21 M12 17 L12 21'
+    chat     = 'M22 17 A2 2 0 0 1 20 19 H6.828 A2 2 0 0 0 5.414 19.586 L3.212 21.788 A0.71 0.71 0 0 1 2 21.286 V5 A2 2 0 0 1 4 3 H20 A2 2 0 0 1 22 5 Z'
+    off      = 'M16 17 L21 12 L16 7 M21 12 H9 M9 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 H9'
+    trash    = 'M10 11 V17 M14 11 V17 M19 6 V20 A2 2 0 0 1 17 22 H7 A2 2 0 0 1 5 20 V6 M3 6 H21 M8 6 V4 A2 2 0 0 1 10 2 H14 A2 2 0 0 1 16 4 V6'
+}
 
 # ------------------------------------------------------------------------------
 # XAML da janela principal (cores entram pelos marcadores @@Nome@@)
@@ -93,7 +160,7 @@ $IconFont = if ($HasIconFont) { 'Segoe MDL2 Assets' } else { 'Segoe UI' }
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WTS Suite" Width="1360" Height="880" MinWidth="1120" MinHeight="700"
+        Title="WTS Suite" Width="1480" Height="920" MinWidth="1060" MinHeight="640"
         WindowStartupLocation="CenterScreen" Background="@@Bg@@" Foreground="@@Text@@"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
@@ -126,7 +193,7 @@ $xaml = @'
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
+                    BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -144,18 +211,18 @@ $xaml = @'
     </Style>
     <!-- Botao principal (azul da marca) -->
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Act}">
-      <Setter Property="Background" Value="@@Accent@@"/>
-      <Setter Property="BorderBrush" Value="@@Accent@@"/>
+      <Setter Property="Background" Value="@@Primary@@"/>
+      <Setter Property="BorderBrush" Value="@@Primary@@"/>
       <Setter Property="Foreground" Value="#FFFFFF"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
+                    BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentHover@@"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="@@PrimaryHover@@"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="@@AccentDeep@@"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
             </ControlTemplate.Triggers>
@@ -172,46 +239,144 @@ $xaml = @'
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
+                    BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#47222F"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#562937"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="@@DangerHover@@"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="@@DangerHover@@"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.38"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- Item do menu lateral: icone + texto, barra azul quando selecionado (Tag = "sel") -->
+    <!-- Item do menu lateral: aba clara que se funde ao conteudo quando selecionada (Tag = "sel") -->
     <Style x:Key="Nav" TargetType="Button">
-      <Setter Property="Foreground" Value="@@TextDim@@"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Padding" Value="12,0"/>
-      <Setter Property="Height" Value="36"/>
-      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Foreground" Value="#DDE6F8"/>
+      <Setter Property="Height" Value="34"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Grid>
-              <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
-              </Border>
-              <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Margin="0,8" CornerRadius="2" Background="@@Accent@@" Visibility="Collapsed"/>
+            <Grid Background="Transparent">
+              <Border x:Name="hov" CornerRadius="17" Margin="0,1,14,1"/>
+              <Grid x:Name="tab" Visibility="Collapsed">
+                <Border Background="@@Bg@@" CornerRadius="17,0,0,17"/>
+                <Path Fill="@@Bg@@" Data="M16,0 L16,16 L0,16 A16,16 0 0 0 16,0 Z" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-16,0,0" IsHitTestVisible="False"/>
+                <Path Fill="@@Bg@@" Data="M0,0 L16,0 L16,16 A16,16 0 0 0 0,0 Z" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,-16" IsHitTestVisible="False"/>
+              </Grid>
+              <ContentPresenter Margin="12,0,8,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="@@Surface@@"/>
-                <Setter Property="Foreground" Value="@@TextStrong@@"/>
+                <Setter TargetName="hov" Property="Background" Value="#22FFFFFF"/>
+                <Setter Property="Foreground" Value="#FFFFFF"/>
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="hov" Property="Background" Value="#33FFFFFF"/></Trigger>
               <Trigger Property="Tag" Value="sel">
-                <Setter TargetName="b" Property="Background" Value="@@AccentSoft@@"/>
-                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="tab" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="hov" Property="Visibility" Value="Collapsed"/>
+                <Setter Property="Foreground" Value="@@Accent@@"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SideBtn" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="#1CFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="7"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#38FFFFFF"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Botao arredondado da barra superior -->
+    <Style x:Key="Pill" TargetType="Button">
+      <Setter Property="Foreground" Value="@@Text@@"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="13,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LogBtn" TargetType="Button">
+      <Setter Property="Foreground" Value="#D5DFF5"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Padding" Value="11,0"/>
+      <Setter Property="Margin" Value="2,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2B3A68"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#2B3A68"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Link azul no cabecalho dos blocos -->
+    <Style x:Key="Link" TargetType="Button">
+      <Setter Property="Foreground" Value="@@Accent@@"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="Transparent" Padding="4,2"><ContentPresenter VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="@@AccentHover@@"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Seletor segmentado pequeno (24 h | 7 dias | 30 dias) -->
+    <Style x:Key="Seg" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="@@TextDim@@"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" CornerRadius="7" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" Padding="9,3"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="@@TextStrong@@"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="@@Accent@@"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="@@Surface@@"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="@@Border@@"/>
                 <Setter Property="Foreground" Value="@@TextStrong@@"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -277,7 +442,7 @@ $xaml = @'
           <ControlTemplate TargetType="CheckBox">
             <Grid Background="Transparent">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border x:Name="box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="@@TextFaint@@" Background="@@Bg@@" VerticalAlignment="Top" Margin="0,1,0,0">
+              <Border x:Name="box" Width="18" Height="18" CornerRadius="5" BorderThickness="1.5" BorderBrush="@@TextFaint@@" Background="@@Surface@@" VerticalAlignment="Center">
                 <Path x:Name="chk" Data="M 3.5,9 L 7.5,13 L 14.5,5" Stroke="#FFFFFF" StrokeThickness="2.2" Visibility="Collapsed"
                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="-1,-1,0,0"/>
               </Border>
@@ -306,7 +471,7 @@ $xaml = @'
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="b" CornerRadius="6" BorderThickness="1" BorderBrush="@@Border@@" Background="@@Bg@@" Padding="18,8">
+            <Border x:Name="b" CornerRadius="8" BorderThickness="1" BorderBrush="@@Border@@" Background="@@Bg@@" Padding="18,8">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -333,7 +498,7 @@ $xaml = @'
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
               <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -344,13 +509,13 @@ $xaml = @'
         </Setter.Value>
       </Setter>
     </Style>
-    <!-- ComboBox escuro (o padrao do Windows fica branco no tema escuro) -->
+    <!-- ComboBox no tema da suíte -->
     <Style x:Key="ComboToggle" TargetType="ToggleButton">
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="b" Background="@@Bg@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="6">
+            <Border x:Name="b" Background="@@Bg@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="8">
               <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Data="M 0,0 L 4,4 L 8,0"
                     Stroke="@@TextDim@@" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
             </Border>
@@ -433,7 +598,7 @@ $xaml = @'
       <Setter Property="Background" Value="@@Bg@@"/>
       <Setter Property="Foreground" Value="@@Text@@"/>
       <Setter Property="RowBackground" Value="@@Surface@@"/>
-      <Setter Property="AlternatingRowBackground" Value="#1E283E"/>
+      <Setter Property="AlternatingRowBackground" Value="@@RowAlt@@"/>
       <Setter Property="BorderBrush" Value="@@Border@@"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
@@ -482,109 +647,115 @@ $xaml = @'
   </Window.Resources>
 
   <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="26"/>
-    </Grid.RowDefinitions>
+    <Grid.Background>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="@@Side1@@" Offset="0"/>
+        <GradientStop Color="@@Side2@@" Offset="0.24"/>
+        <GradientStop Color="@@Side3@@" Offset="0.52"/>
+        <GradientStop Color="@@Side4@@" Offset="0.8"/>
+        <GradientStop Color="@@Side5@@" Offset="1"/>
+      </LinearGradientBrush>
+    </Grid.Background>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="248"/>
+      <ColumnDefinition x:Name="ColSide" Width="232"/>
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
 
     <!-- MENU LATERAL -->
-    <Border Grid.Column="0" Background="@@Sidebar@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,1,0">
-      <DockPanel>
-        <Border DockPanel.Dock="Top" Padding="20,20,18,18" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
-          <StackPanel>
-            <ContentControl x:Name="BrandHost" Height="40" HorizontalAlignment="Left"/>
-            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-              <Border Background="@@AccentSoft@@" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
-                <TextBlock Text="WTS SUITE" Foreground="@@Accent@@" FontSize="10.5" FontWeight="Bold"/>
-              </Border>
-              <TextBlock x:Name="TxtVersion" Text="" Foreground="@@TextFaint@@" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
+    <DockPanel Grid.Column="0">
+      <DockPanel DockPanel.Dock="Top" Margin="16,20,14,8">
+        <Button x:Name="BtnCollapse" DockPanel.Dock="Right" Style="{StaticResource SideBtn}" Width="26" Height="26" VerticalAlignment="Center" ToolTip="Recolher ou abrir o menu"/>
+        <StackPanel x:Name="BrandBox" Orientation="Horizontal">
+          <ContentControl x:Name="BrandHost" Height="36" VerticalAlignment="Center"/>
+          <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="WTS Suite" Foreground="#FFFFFF" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock x:Name="TxtVersion" Text="" Foreground="#C9D6F2" FontSize="11.5" Margin="0,1,0,0"/>
           </StackPanel>
-        </Border>
-        <Border DockPanel.Dock="Bottom" Padding="20,12,18,14" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0">
-          <StackPanel>
-            <StackPanel Orientation="Horizontal">
-              <Ellipse Width="7" Height="7" Fill="@@Ok@@" VerticalAlignment="Center" Margin="0,0,7,0"/>
-              <TextBlock Text="Modo seguro para producao" Foreground="@@Text@@" FontSize="11.5" FontWeight="SemiBold"/>
-            </StackPanel>
-            <TextBlock Margin="14,3,0,0" Foreground="@@TextFaint@@" FontSize="11" TextWrapping="Wrap"
-                       Text="Nada derruba sessoes RDP sem a sua confirmacao."/>
-          </StackPanel>
-        </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel x:Name="NavPanel" Margin="12,10,12,10"/>
-        </ScrollViewer>
+        </StackPanel>
       </DockPanel>
-    </Border>
+      <Border x:Name="HostCard" DockPanel.Dock="Bottom" Margin="12,8,14,14" Padding="13,9" CornerRadius="12" Background="#1CFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <StackPanel Orientation="Horizontal">
+          <ContentControl x:Name="HostIcon" VerticalAlignment="Center" Margin="0,0,11,0"/>
+          <StackPanel x:Name="HostTexts">
+            <TextBlock x:Name="TxtHostChip" Text="" Foreground="#FFFFFF" FontSize="12.5" FontWeight="SemiBold" MaxWidth="140" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="TxtHostSub" Text="" Foreground="#C9D6F2" FontSize="11" MaxWidth="140" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel x:Name="NavPanel" Margin="12,0,0,18"/>
+      </ScrollViewer>
+    </DockPanel>
 
     <!-- CONTEUDO -->
-    <Grid Grid.Column="1">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-        <RowDefinition Height="6"/>
-        <RowDefinition Height="220" MinHeight="90"/>
-      </Grid.RowDefinitions>
+    <Border Grid.Column="1" Margin="0,10,10,10" CornerRadius="22" Background="@@Bg@@">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition x:Name="RowLog" Height="Auto"/>
+        </Grid.RowDefinitions>
 
-      <Border Grid.Row="0" Padding="28,18,28,16" Background="@@Bg@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="14" Padding="12,5" Margin="0,0,10,0">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="TxtHostIcon" Text="" FontFamily="Segoe MDL2 Assets" Foreground="@@TextDim@@" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                <TextBlock x:Name="TxtHostChip" Text="" Foreground="@@Text@@" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Border>
-            <Border x:Name="StatusPill" Background="#0F2A1E" BorderBrush="#1E5A3C" BorderThickness="1" CornerRadius="14" Padding="12,5">
-              <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="BusyDot" Width="8" Height="8" Fill="@@Ok@@" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTask" Text="Pronto" Foreground="@@Text@@" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="TxtCrumb" Text="" Foreground="@@TextFaint@@" FontSize="11" FontWeight="SemiBold"/>
-            <TextBlock x:Name="TxtPageTitle" Text="Painel" FontSize="22" FontWeight="SemiBold" Foreground="@@TextStrong@@" Margin="0,1,0,0"/>
-            <TextBlock x:Name="TxtServer" Text="" Foreground="@@TextDim@@" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
-          </StackPanel>
-        </DockPanel>
-      </Border>
+        <Border Grid.Row="0" Margin="22,0,22,0" Padding="0,12,0,12" BorderBrush="@@Border@@" BorderThickness="0,0,0,1">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Border x:Name="StatusPill" Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" CornerRadius="16" Padding="12,0" Height="32">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse x:Name="BusyDot" Width="8" Height="8" Fill="@@OkFill@@" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="TxtTask" Text="Pronto" Foreground="@@Text@@" FontSize="12.5" VerticalAlignment="Center" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+              <Button x:Name="BtnReport" Style="{StaticResource Pill}" Margin="9,0,0,0" IsEnabled="False" ToolTip="Abre o último relatório gerado nesta janela"/>
+              <Button x:Name="BtnTheme" Style="{StaticResource Pill}" Width="32" Padding="0" Margin="9,0,0,0" ToolTip="Alternar tema claro e escuro"/>
+              <Grid Margin="9,0,0,0">
+                <Button x:Name="BtnBell" Style="{StaticResource Pill}" Width="32" Padding="0" ToolTip="Avisos deste servidor"/>
+                <Border x:Name="BellBadge" Visibility="Collapsed" IsHitTestVisible="False" Background="@@CritFill@@" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0">
+                  <TextBlock x:Name="TxtBell" Foreground="#FFFFFF" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Popup x:Name="PopBell" PlacementTarget="{Binding ElementName=BtnBell}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="False" PopupAnimation="None">
+                  <Border Background="@@Surface@@" BorderBrush="@@Border@@" BorderThickness="1" Width="340" Padding="16,14,16,6">
+                    <StackPanel x:Name="BellList"/>
+                  </Border>
+                </Popup>
+              </Grid>
+            </StackPanel>
+            <StackPanel x:Name="CrumbBox" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+              <TextBlock Text="WTS Suite" Foreground="@@TextDim@@" FontSize="13"/>
+              <Path Data="M0,0 L4,4 L0,8" Stroke="@@TextFaint@@" StrokeThickness="1.4" Margin="11,1,11,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="TxtCrumb" Text="" Foreground="@@TextDim@@" FontSize="13"/>
+              <Path Data="M0,0 L4,4 L0,8" Stroke="@@TextFaint@@" StrokeThickness="1.4" Margin="11,1,11,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="TxtPageTitle" Text="" Foreground="@@TextStrong@@" FontSize="13" FontWeight="SemiBold"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
 
-      <ScrollViewer Grid.Row="1" x:Name="PageHost" VerticalScrollBarVisibility="Auto" Padding="28,20,28,8"/>
+        <ScrollViewer Grid.Row="1" x:Name="PageHost" VerticalScrollBarVisibility="Auto" Padding="22,16,12,4" Margin="0,0,2,0" Focusable="False"/>
 
-      <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" Background="@@Bg@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0" ShowsPreview="False"/>
+        <GridSplitter Grid.Row="2" x:Name="LogSplit" Height="6" HorizontalAlignment="Stretch" Background="@@Bg@@" ShowsPreview="False" ResizeBehavior="PreviousAndNext" Visibility="Collapsed"/>
 
-      <Border Grid.Row="3" Background="@@LogBg@@">
-        <DockPanel>
-          <Border DockPanel.Dock="Top" Padding="16,8,14,8" BorderBrush="@@BorderSoft@@" BorderThickness="0,0,0,1">
-            <DockPanel>
+        <!-- CONSOLE: recolhido por padrao; abre sozinho quando uma tarefa comeca -->
+        <Border Grid.Row="3" Background="@@LogBg@@" CornerRadius="0,0,22,22" MinHeight="38">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="18,5,12,5">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button x:Name="BtnReport" Content="Abrir relatorio" Style="{StaticResource Primary}" Margin="0,0,6,0" Padding="12,0" MinHeight="28" IsEnabled="False"/>
-                <Button x:Name="BtnLogs" Content="Pasta de logs" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,0" MinHeight="28"/>
-                <Button x:Name="BtnClear" Content="Limpar" Style="{StaticResource Act}" Margin="0,0,6,0" Padding="12,0" MinHeight="28"/>
-                <Button x:Name="BtnCancel" Content="Cancelar tarefa" Style="{StaticResource Danger}" Margin="0" Padding="12,0" MinHeight="28" IsEnabled="False"/>
+                <Button x:Name="BtnLogs" Content="Pasta de logs" Style="{StaticResource LogBtn}"/>
+                <Button x:Name="BtnClear" Content="Limpar" Style="{StaticResource LogBtn}"/>
+                <Button x:Name="BtnCancel" Content="Cancelar tarefa" Style="{StaticResource LogBtn}" Foreground="#FFB4B0" IsEnabled="False"/>
+                <Button x:Name="BtnLogToggle" Style="{StaticResource LogBtn}" Width="30" Padding="0" ToolTip="Abrir ou recolher o console"/>
               </StackPanel>
-              <TextBlock x:Name="TxtLogIcon" Text="" FontFamily="Segoe MDL2 Assets" Foreground="@@Accent@@" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <TextBlock Text="CONSOLE DE ATIVIDADES" Foreground="@@TextDim@@" FontWeight="Bold" FontSize="11" VerticalAlignment="Center" Margin="0,0,16,0"/>
-              <ProgressBar x:Name="Progress" Height="4" Margin="0,0,16,0" VerticalAlignment="Center" Background="@@Surface@@" Foreground="@@Accent@@" BorderThickness="0" Maximum="100"/>
+              <ContentControl x:Name="LogIcon" VerticalAlignment="Center" Margin="0,0,9,0"/>
+              <TextBlock Text="Console de atividades" Foreground="#E2E8F1" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0"/>
+              <Grid Margin="0,0,16,0">
+                <TextBlock x:Name="TxtLogLast" Foreground="#9FB0D3" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <ProgressBar x:Name="Progress" Height="4" VerticalAlignment="Center" Background="#24325C" Foreground="#4A8CF0" BorderThickness="0" Maximum="100" Visibility="Collapsed"/>
+              </Grid>
             </DockPanel>
-          </Border>
-          <RichTextBox x:Name="LogBox" IsReadOnly="True" Background="@@LogBg@@" Foreground="@@Text@@" BorderThickness="0"
-                       FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="12,6"/>
-        </DockPanel>
-      </Border>
-    </Grid>
-
-    <!-- BARRA DE STATUS -->
-    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="@@Sidebar@@" BorderBrush="@@BorderSoft@@" BorderThickness="0,1,0,0" Padding="14,0">
-      <DockPanel>
-        <TextBlock x:Name="TxtStatusRight" DockPanel.Dock="Right" Foreground="@@TextFaint@@" FontSize="11" VerticalAlignment="Center"/>
-        <TextBlock x:Name="TxtStatusLeft" Foreground="@@TextFaint@@" FontSize="11" VerticalAlignment="Center"/>
-      </DockPanel>
+            <RichTextBox x:Name="LogBox" IsReadOnly="True" Background="@@LogBg@@" Foreground="#E2E8F1" BorderThickness="0" Margin="0,0,8,12" Visibility="Collapsed"
+                         FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" Padding="14,2"/>
+          </DockPanel>
+        </Border>
+      </Grid>
     </Border>
   </Grid>
 </Window>
@@ -598,16 +769,18 @@ try {
     exit 1
 }
 $UI = @{}
-foreach ($n in 'NavPanel', 'BrandHost', 'TxtVersion', 'TxtCrumb', 'TxtHostIcon', 'TxtHostChip', 'StatusPill', 'BusyDot', 'TxtTask', 'TxtPageTitle', 'TxtServer', 'PageHost',
-               'BtnReport', 'BtnLogs', 'BtnClear', 'BtnCancel', 'Progress', 'LogBox', 'TxtLogIcon', 'TxtStatusLeft', 'TxtStatusRight') { $UI[$n] = $Window.FindName($n) }
+foreach ($n in 'ColSide', 'NavPanel', 'BrandBox', 'BrandHost', 'BtnCollapse', 'TxtVersion', 'HostCard', 'HostIcon', 'HostTexts', 'TxtHostChip', 'TxtHostSub', 'CrumbBox', 'TxtCrumb', 'TxtPageTitle',
+               'StatusPill', 'BusyDot', 'TxtTask', 'BtnReport', 'BtnTheme', 'BtnBell', 'BellBadge', 'TxtBell', 'PopBell', 'BellList', 'PageHost', 'LogSplit', 'RowLog', 'LogIcon', 'TxtLogLast',
+               'BtnLogs', 'BtnClear', 'BtnCancel', 'BtnLogToggle', 'Progress', 'LogBox') { $UI[$n] = $Window.FindName($n) }
 $UI.LogBox.Document.Blocks.Clear()
 $UI.LogBox.Document.PageWidth = 4000
 $Window.Title = "$BrandName  |  WTS Suite $LocalVersion  -  $env:COMPUTERNAME"
-$UI.TxtVersion.Text = "versao $LocalVersion"
+# Cabe na area de trabalho (RDP em telas menores)
+$wa = [System.Windows.SystemParameters]::WorkArea
+$Window.Width = [Math]::Max($Window.MinWidth, [Math]::Min(1480, $wa.Width - 20)); $Window.Height = [Math]::Max($Window.MinHeight, [Math]::Min(920, $wa.Height - 20))
+$UI.TxtVersion.Text = "$BrandName · $LocalVersion"
 $UI.TxtHostChip.Text = $env:COMPUTERNAME
-if ($HasIconFont) { $UI.TxtHostIcon.Text = [string][char]0xE7F4; $UI.TxtLogIcon.Text = [string][char]0xE756 } else { $UI.TxtHostIcon.Visibility = 'Collapsed'; $UI.TxtLogIcon.Visibility = 'Collapsed' }
-$UI.TxtStatusLeft.Text = "$BrandName  -  WTS Suite $LocalVersion  |  operador: $env:USERDOMAIN\$env:USERNAME"
-$UI.TxtStatusRight.Text = "Logs e backups: $LogRoot"
+$UI.TxtHostSub.Text = "$env:USERNAME"
 
 # ------------------------------------------------------------------------------
 # Helpers de interface
@@ -620,8 +793,9 @@ function Get-Brush {
     return $BrushCache[$Hex]
 }
 $ColorMap = @{
-    Green = $Pal.Ok; Yellow = $Pal.Warn; Red = $Pal.Crit; Cyan = $Pal.Info; Magenta = '#C4A1FF'
-    DarkGray = $Pal.TextFaint; Gray = $Pal.Text; White = '#FFFFFF'; DarkYellow = '#C99A2E'; DarkCyan = $Pal.Accent2
+    # o console tem fundo escuro nos dois temas
+    Green = '#4FD08F'; Yellow = '#F2B84B'; Red = '#FF8286'; Cyan = '#7CC4FF'; Magenta = '#C4A1FF'
+    DarkGray = '#8E9BB6'; Gray = '#E2E8F1'; White = '#FFFFFF'; DarkYellow = '#D3A53A'; DarkCyan = '#3CCBBB'
 }
 
 # ---------- Marca (logo) ----------
@@ -646,7 +820,7 @@ function New-BrandMark {
     $bg.CornerRadius = New-Object System.Windows.CornerRadius ($Size * 0.24)
     $lg = New-Object System.Windows.Media.LinearGradientBrush
     $lg.StartPoint = New-Object System.Windows.Point(0, 0); $lg.EndPoint = New-Object System.Windows.Point(1, 1)
-    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($Pal.Accent)), 0)))
+    [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString('#2F8CFF')), 0)))
     [void]$lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop(([System.Windows.Media.ColorConverter]::ConvertFromString($Pal.Accent2)), 1)))
     $bg.Background = $lg
     [void]$g.Children.Add($bg)
@@ -680,22 +854,13 @@ function Set-BrandHeader {
             $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
             $bmp.BeginInit(); $bmp.CacheOption = 'OnLoad'; $bmp.UriSource = New-Object System.Uri($logo); $bmp.EndInit()
             $img = New-Object System.Windows.Controls.Image
-            $img.Source = $bmp; $img.Height = 40; $img.MaxWidth = 200; $img.Stretch = 'Uniform'; $img.HorizontalAlignment = 'Left'
+            $img.Source = $bmp; $img.Height = 36; $img.MaxWidth = 64; $img.Stretch = 'Uniform'; $img.HorizontalAlignment = 'Left'
             [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($img, 'HighQuality')
             $UI.BrandHost.Content = $img
             return
         } catch { }
     }
-    $sp = New-Object System.Windows.Controls.StackPanel
-    $sp.Orientation = 'Horizontal'
-    [void]$sp.Children.Add((New-BrandMark 38))
-    $tx = New-Object System.Windows.Controls.TextBlock
-    $tx.VerticalAlignment = 'Center'; $tx.Margin = '11,0,0,0'; $tx.FontSize = 21
-    $r1 = New-Object System.Windows.Documents.Run('mais'); $r1.FontWeight = [System.Windows.FontWeights]::Bold; $r1.Foreground = Get-Brush $Pal.TextStrong
-    $r2 = New-Object System.Windows.Documents.Run('dados'); $r2.FontWeight = [System.Windows.FontWeights]::Light; $r2.Foreground = Get-Brush $Pal.Accent
-    [void]$tx.Inlines.Add($r1); [void]$tx.Inlines.Add($r2)
-    [void]$sp.Children.Add($tx)
-    $UI.BrandHost.Content = $sp
+    $UI.BrandHost.Content = New-BrandMark 36
 }
 
 function Set-WindowIcon {
@@ -720,23 +885,80 @@ function New-TB {
     return $t
 }
 
-function New-Section {
-    # Cartao de secao: titulo com marcador azul, descricao e area de conteudo
-    param([string]$Title, [string]$Desc = '')
-    $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.BorderSoft; $b.BorderThickness = '1'
-    $b.CornerRadius = '10'; $b.Padding = '22,18,22,12'; $b.Margin = '0,0,0,16'
+function New-Icon {
+    # Icone vetorial 24x24 redimensionado. Sem cor informada, acompanha a cor do texto do botao que o contem.
+    param([string]$Name, [double]$Size = 16, [string]$Color = '', [double]$Thick = 2)
+    $vb = New-Object System.Windows.Controls.Viewbox
+    $vb.Width = $Size; $vb.Height = $Size; $vb.VerticalAlignment = 'Center'
+    $cv = New-Object System.Windows.Controls.Canvas
+    $cv.Width = 24; $cv.Height = 24
+    $pt = New-Object System.Windows.Shapes.Path
+    $pt.Data = [System.Windows.Media.Geometry]::Parse($IconPaths[$Name])
+    $pt.StrokeThickness = $Thick; $pt.StrokeStartLineCap = 'Round'; $pt.StrokeEndLineCap = 'Round'; $pt.StrokeLineJoin = 'Round'
+    if ($Color) { $pt.Stroke = Get-Brush $Color }
+    else {
+        $bd = New-Object System.Windows.Data.Binding 'Foreground'
+        $bd.RelativeSource = New-Object System.Windows.Data.RelativeSource([System.Windows.Data.RelativeSourceMode]::FindAncestor, [System.Windows.Controls.Control], 1)
+        [void]$pt.SetBinding([System.Windows.Shapes.Shape]::StrokeProperty, $bd)
+    }
+    [void]$cv.Children.Add($pt)
+    $vb.Child = $cv
+    return $vb
+}
+
+function New-IconText {
+    # Icone + texto para o conteudo de um botao (o texto herda a cor do botao)
+    param([string]$Icon, [string]$Text, [double]$Size = 14)
     $sp = New-Object System.Windows.Controls.StackPanel
-    $b.Child = $sp
-    $hd = New-Object System.Windows.Controls.StackPanel
-    $hd.Orientation = 'Horizontal'
-    $mk = New-Object System.Windows.Controls.Border
-    $mk.Width = 3; $mk.Height = 16; $mk.CornerRadius = '2'; $mk.Background = Get-Brush $Pal.Accent; $mk.Margin = '0,1,10,0'; $mk.VerticalAlignment = 'Center'
-    [void]$hd.Children.Add($mk)
-    [void]$hd.Children.Add((New-TB $Title 15.5 $Pal.TextStrong -Bold))
-    [void]$sp.Children.Add($hd)
-    if ($Desc) { [void]$sp.Children.Add((New-TB $Desc 12.5 $Pal.TextDim -Margin '13,6,0,14')) } else { [void]$sp.Children.Add((New-TB '' 6)) }
-    return @{ Border = $b; Panel = $sp }
+    $sp.Orientation = 'Horizontal'
+    $ic = New-Icon $Icon $Size
+    $ic.Margin = '0,0,8,0'
+    [void]$sp.Children.Add($ic)
+    $tx = New-Object System.Windows.Controls.TextBlock
+    $tx.Text = $Text; $tx.VerticalAlignment = 'Center'
+    [void]$sp.Children.Add($tx)
+    return $sp
+}
+
+function New-ColDef { param([string]$Width) $cd = New-Object System.Windows.Controls.ColumnDefinition; $cd.Width = $Width; return $cd }
+
+function New-Frame {
+    # Bloco padrao: moldura azul-clara com titulo e acoes, e miolo branco
+    param([string]$Title, [string]$Padding = '16,14,16,14')
+    $b = New-Object System.Windows.Controls.Border
+    $b.Background = Get-Brush $Pal.Frame; $b.BorderBrush = Get-Brush $Pal.BorderSoft; $b.BorderThickness = '1'
+    $b.CornerRadius = '14'; $b.Padding = '6'; $b.Margin = '0,0,0,16'
+    $dp = New-Object System.Windows.Controls.DockPanel
+    $b.Child = $dp
+    $hd = New-Object System.Windows.Controls.DockPanel
+    $hd.Margin = '10,3,6,9'; $hd.MinHeight = 28
+    [System.Windows.Controls.DockPanel]::SetDock($hd, 'Top')
+    $rt = New-Object System.Windows.Controls.StackPanel
+    $rt.Orientation = 'Horizontal'; $rt.VerticalAlignment = 'Center'
+    [System.Windows.Controls.DockPanel]::SetDock($rt, 'Right')
+    [void]$hd.Children.Add($rt)
+    $lf = New-Object System.Windows.Controls.StackPanel
+    $lf.Orientation = 'Horizontal'; $lf.VerticalAlignment = 'Center'
+    $tt = New-TB $Title 14 $Pal.TextStrong -Bold
+    $tt.VerticalAlignment = 'Center'
+    [void]$lf.Children.Add($tt)
+    [void]$hd.Children.Add($lf)
+    [void]$dp.Children.Add($hd)
+    $in = New-Object System.Windows.Controls.Border
+    $in.Background = Get-Brush $Pal.Surface; $in.BorderBrush = Get-Brush $Pal.BorderSoft; $in.BorderThickness = '1'
+    $in.CornerRadius = '10'; $in.Padding = $Padding
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $in.Child = $sp
+    [void]$dp.Children.Add($in)
+    return @{ Border = $b; Panel = $sp; Right = $rt; Left = $lf; Inner = $in }
+}
+
+function New-Section {
+    # Secao das paginas: bloco padrao com a descricao no topo do miolo
+    param([string]$Title, [string]$Desc = '')
+    $f = New-Frame $Title '18,14,18,8'
+    if ($Desc) { [void]$f.Panel.Children.Add((New-TB $Desc 12.5 $Pal.TextDim -Margin '0,0,0,12')) }
+    return $f
 }
 
 function New-Hint {
@@ -744,13 +966,53 @@ function New-Hint {
     param([string]$Text, [string]$Margin = '0,2,0,6')
     $sp = New-Object System.Windows.Controls.DockPanel
     $sp.Margin = $Margin
-    if ($HasIconFont) {
-        $ic = New-TB ([string][char]0xE946) 12 $Pal.TextFaint -Margin '0,1,8,0'
-        $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
-        [void]$sp.Children.Add($ic)
-    }
+    $ic = New-Icon 'info' 13 $Pal.TextFaint
+    $ic.Margin = '0,2,8,0'; $ic.VerticalAlignment = 'Top'
+    [void]$sp.Children.Add($ic)
     [void]$sp.Children.Add((New-TB $Text 11.5 $Pal.TextDim))
     return $sp
+}
+
+function New-Pill {
+    # Etiqueta com fundo suave: crit, warn, info, ok ou neutral
+    param([string]$Text, [string]$Level = 'neutral')
+    $fg = $Pal.TextDim; $bgc = $Pal.Surface2
+    switch ($Level) { 'crit' { $fg = $Pal.Crit; $bgc = $Pal.CritSoft } 'warn' { $fg = $Pal.Warn; $bgc = $Pal.WarnSoft } 'info' { $fg = $Pal.Info; $bgc = $Pal.InfoSoft } 'ok' { $fg = $Pal.Ok; $bgc = $Pal.OkSoft } }
+    $b = New-Object System.Windows.Controls.Border
+    $b.CornerRadius = '7'; $b.Padding = '9,2,9,3'; $b.VerticalAlignment = 'Center'; $b.HorizontalAlignment = 'Left'
+    $b.Background = Get-Brush $bgc
+    $tx = New-TB $Text 11.5 $fg -Bold
+    $tx.TextWrapping = 'NoWrap'
+    $b.Child = $tx
+    return $b
+}
+
+function New-LinkButton {
+    param([string]$Text, [scriptblock]$OnClick)
+    $b = New-Object System.Windows.Controls.Button
+    $b.Content = $Text; $b.Style = $Window.FindResource('Link')
+    $b.Add_Click($OnClick)
+    return $b
+}
+
+function New-SegBar {
+    # Seletor segmentado. Items: @(@('chave','texto'), ...). Ao escolher, chama a funcao $Handler com a chave.
+    param($Items, [string]$Group, [string]$Selected, [string]$Handler)
+    $b = New-Object System.Windows.Controls.Border
+    $b.BorderBrush = Get-Brush $Pal.Border; $b.BorderThickness = '1'; $b.CornerRadius = '9'; $b.Padding = '1'; $b.VerticalAlignment = 'Center'
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Orientation = 'Horizontal'
+    $b.Child = $sp
+    $map = @{}
+    foreach ($i in $Items) {
+        $r = New-Object System.Windows.Controls.RadioButton
+        $r.Style = $Window.FindResource('Seg'); $r.GroupName = $Group; $r.Content = $i[1]; $r.Tag = @($Handler, $i[0])
+        $r.IsChecked = ($i[0] -eq $Selected)
+        $r.Add_Click({ param($s, $e) & ([string]$s.Tag[0]) ([string]$s.Tag[1]) })
+        $map[$i[0]] = $r
+        [void]$sp.Children.Add($r)
+    }
+    return @{ Border = $b; Map = $map }
 }
 
 function New-Row { $w = New-Object System.Windows.Controls.WrapPanel; $w.Margin = '0,2,0,2'; return $w }
@@ -805,19 +1067,20 @@ function Show-Msg { param([string]$Text, [string]$Icon = 'Information') [System.
 function Ask-YesNo { param([string]$Text) return ([System.Windows.MessageBox]::Show($Window, $Text, "$BrandName | WTS Suite - confirmar", 'YesNo', 'Warning') -eq 'Yes') }
 function Ask-Typed {
     param([string]$Word, [string]$Text)
-    $r = [Microsoft.VisualBasic.Interaction]::InputBox("$Text`n`nPara confirmar, digite exatamente: $Word", 'WTS Suite - confirmacao forte', '')
+    $r = [Microsoft.VisualBasic.Interaction]::InputBox("$Text`n`nPara confirmar, digite exatamente: $Word", 'WTS Suite - confirmação forte', '')
     return ($r -ceq $Word)
 }
 
 function Add-LogLine {
     param([string]$Text, [string]$Color = 'Gray')
-    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = $Pal.Text }
+    $hex = $ColorMap[$Color]; if (-not $hex) { $hex = $ColorMap.Gray }
     $p = New-Object System.Windows.Documents.Paragraph
     $p.Margin = '0'
     $r = New-Object System.Windows.Documents.Run($Text)
     $r.Foreground = Get-Brush $hex
     $p.Inlines.Add($r)
     $UI.LogBox.Document.Blocks.Add($p)
+    if ($Text.Trim()) { $UI.TxtLogLast.Text = $Text.Trim() }
     while ($UI.LogBox.Document.Blocks.Count -gt 4000) { $UI.LogBox.Document.Blocks.Remove($UI.LogBox.Document.Blocks.FirstBlock) }
 }
 
@@ -881,25 +1144,46 @@ try {
 
 $script:Task = $null
 
+function Set-LogOpen {
+    # Abre ou recolhe o console de atividades (rodape)
+    param([bool]$Open)
+    $script:LogOpen = $Open
+    if ($Open) {
+        $UI.RowLog.Height = New-Object System.Windows.GridLength($script:LogHeight); $UI.RowLog.MinHeight = 110
+        $UI.LogBox.Visibility = 'Visible'; $UI.LogSplit.Visibility = 'Visible'
+        $UI.BtnLogToggle.Content = New-Icon 'down' 16
+        $UI.LogBox.ScrollToEnd()
+    } else {
+        if ($UI.RowLog.Height.IsAbsolute) { $script:LogHeight = [Math]::Max(140, $UI.RowLog.Height.Value) }
+        $UI.LogBox.Visibility = 'Collapsed'; $UI.LogSplit.Visibility = 'Collapsed'
+        $UI.RowLog.MinHeight = 0; $UI.RowLog.Height = [System.Windows.GridLength]::Auto
+        $UI.BtnLogToggle.Content = New-Icon 'up' 16
+    }
+}
+$script:LogHeight = 220
+$script:LogOpen = $false
+
 function Set-Busy {
     param([bool]$Busy, [string]$Title = '')
     foreach ($b in $script:ActionButtons) { $b.IsEnabled = -not $Busy }
     $UI.BtnCancel.IsEnabled = $Busy
+    $UI.Progress.Visibility = $(if ($Busy) { 'Visible' } else { 'Collapsed' }); $UI.TxtLogLast.Visibility = $(if ($Busy) { 'Collapsed' } else { 'Visible' })
     if ($Busy) {
-        $UI.BusyDot.Fill = Get-Brush $Pal.Warn
-        $UI.StatusPill.Background = Get-Brush '#2A2210'; $UI.StatusPill.BorderBrush = Get-Brush '#6B5412'
+        $UI.BusyDot.Fill = Get-Brush $Pal.WarnFill
+        $UI.StatusPill.Background = Get-Brush $Pal.WarnSoft
         $UI.TxtTask.Text = "Executando: $Title"
         $UI.Progress.IsIndeterminate = $true
+        if (-not $script:LogOpen) { Set-LogOpen $true }
     } else {
-        $UI.BusyDot.Fill = Get-Brush $Pal.Ok
-        $UI.StatusPill.Background = Get-Brush '#0F2A1E'; $UI.StatusPill.BorderBrush = Get-Brush '#1E5A3C'
+        $UI.BusyDot.Fill = Get-Brush $Pal.OkFill
+        $UI.StatusPill.Background = Get-Brush $Pal.Surface
         $UI.Progress.IsIndeterminate = $false
     }
 }
 
 function Start-SuiteTask {
     param([string]$Title, [string]$Body, [object[]]$Answers = @(), [string[]]$Typed = @(), [hashtable]$Vars = @{}, [scriptblock]$After = $null, [switch]$Raw)
-    if ($script:Task) { Show-Msg 'Ja existe uma tarefa em execucao. Aguarde ou cancele.' 'Warning'; return }
+    if ($script:Task) { Show-Msg 'Já existe uma tarefa em execução. Aguarde ou cancele.' 'Warning'; return }
     $fullBody = if ($Raw) { $Body } else { "`$script:RunTitle = '$($Title -replace "'", "''")'; Show-Banner `$script:RunTitle; $Body; Show-FinalSummary" }
     $sync.LastHtml = ''; $sync.Extra = $null
     $rs = [runspacefactory]::CreateRunspace()
@@ -924,12 +1208,13 @@ function Complete-Task {
     $script:Task = $null
     $dur = [int]((Get-Date) - $t.Start).TotalSeconds
     Set-Busy $false
-    $UI.TxtTask.Text = ("Concluido: {0} ({1} s)" -f $t.Title, $dur)
+    $UI.TxtTask.Text = ("Concluído: {0} ({1} s)" -f $t.Title, $dur)
     $UI.Progress.Value = 100
     if ($sync.LastHtml -and (Test-Path -LiteralPath $sync.LastHtml)) { $UI.BtnReport.IsEnabled = $true; $script:LastHtml = $sync.LastHtml }
     if ($t.After) { try { & $t.After } catch { Add-LogLine "Falha ao atualizar a tela: $($_.Exception.Message)" 'Yellow' } }
     $UI.LogBox.ScrollToEnd()
     Start-DashRefresh
+    Start-HistRefresh
 }
 
 # ------------------------------------------------------------------------------
@@ -953,10 +1238,13 @@ try {
     $o.DiskPct = [Math]::Round($c.FreeSpace / $c.Size * 100, 0)
     $dk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1
     $o.DiskLat = if ($dk) { [Math]::Round($dk.AvgDisksecPerTransfer * 1000, 1) } else { $null }
-    $act = 0; $disc = 0
+    $act = 0; $disc = 0; $map = @{}
     foreach ($l in (& qwinsta.exe 2>$null)) {
         if ($l -match '^\s*>?(\S+\s+)?(\S+)\s+(\d+)\s+(Active|Ativo|Ativa|Disc|Desc\w*)\b' -and [int]$Matches[3] -gt 0) {
-            if ($Matches[4] -match '^(Disc|Desc)') { $disc++ } else { $act++ }
+            $l0 = $Matches[3]; $u0 = $Matches[2]
+            $isDisc = ($Matches[4] -match '^(Disc|Desc)')
+            $map[[int]$l0] = @($u0, $isDisc)
+            if ($isDisc) { $disc++ } else { $act++ }
         }
     }
     $o.SessAct = $act; $o.SessDisc = $disc
@@ -973,7 +1261,7 @@ try {
     $o.LastOpt = if (Test-Path $f) { (Get-Item $f).LastWriteTime.ToString('dd/MM/yyyy HH:mm') } else { 'nunca' }
     $o.WinThor = @(Get-Process PCSIS* -ErrorAction SilentlyContinue).Count
     $nf = 'C:\Logs\WTS_Historico\UltimaNota.json'
-    if (Test-Path $nf) { try { $n = Get-Content $nf -Raw | ConvertFrom-Json; $o.Nota = $n.Nota; $o.Faixa = $n.Faixa; $o.NotaData = $n.Data } catch { } }
+    if (Test-Path $nf) { try { $n = Get-Content $nf -Raw | ConvertFrom-Json; $o.Nota = $n.Nota; $o.Faixa = $n.Faixa; $o.NotaData = $n.Data; $o.Criticos = $n.Criticos; $o.Alertas = $n.Alertas } catch { } }
     $at = Get-ScheduledTask -TaskName 'WTS Suite - Alertas' -TaskPath '\WTS Suite\' -ErrorAction SilentlyContinue
     $o.AlertTask = if ($at) { "$($at.State)" } else { '' }
     # Status do agendamento coletado aqui (fora da thread da janela) para nao travar a tela a cada 15 s
@@ -985,13 +1273,37 @@ try {
     }
     $o.AlertOn = $false
     $cf = Join-Path $env:ProgramData 'WTS_Suite\WTS_Suite.config.json'
-    if (Test-Path $cf) { try { $o.AlertOn = [bool]((Get-Content $cf -Raw | ConvertFrom-Json).Alertas.Ativo) } catch { } }
+    if (Test-Path $cf) { try { $cj = Get-Content $cf -Raw -Encoding UTF8 | ConvertFrom-Json; $o.AlertOn = [bool]$cj.Alertas.Ativo; $o.Client = $cj.Empresa.Cliente } catch { } }
+    # Sessoes que mais usam memoria
+    $grp = @{}
+    foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
+        $sid = [int]$p.SessionId
+        if (-not $map.ContainsKey($sid)) { continue }
+        if (-not $grp.ContainsKey($sid)) { $grp[$sid] = @{ User = $map[$sid][0]; Disc = $map[$sid][1]; MB = 0.0; Procs = 0 } }
+        $grp[$sid].MB += $p.WorkingSet64 / 1MB; $grp[$sid].Procs++
+    }
+    $o.Users = @($grp.Values | ForEach-Object { New-Object psobject -Property @{ User = $_.User; Disc = $_.Disc; MB = [int]$_.MB; Procs = $_.Procs } } | Sort-Object MB -Descending | Select-Object -First 4)
+    # Ultimas atividades: acoes em sessoes, relatorios e ajustes aplicados
+    $acts = @()
+    foreach ($lf in 'C:\Logs\WTS_GUI_acoes.log', 'C:\Logs\WTS_Sessoes_acoes.log') {
+        if (-not (Test-Path -LiteralPath $lf)) { continue }
+        foreach ($l in (Get-Content -LiteralPath $lf -Tail 5 -Encoding UTF8)) {
+            $w = [datetime]::MinValue
+            if ($l.Length -gt 22 -and [datetime]::TryParseExact($l.Substring(0, 19), 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$w)) {
+                $acts += New-Object psobject -Property @{ When = $w; Kind = 'sess'; Title = 'Ação em sessão'; Detail = $l.Substring(22) }
+            }
+        }
+    }
+    foreach ($h in (Get-ChildItem 'C:\Logs\WTS_Relatorio_*.html' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) { $acts += New-Object psobject -Property @{ When = $h.LastWriteTime; Kind = 'rep'; Title = 'Relatório gerado'; Detail = $h.Name } }
+    foreach ($h in (Get-ChildItem 'C:\Logs\WTS_Backup\Backup_*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3)) { $acts += New-Object psobject -Property @{ When = $h.LastWriteTime; Kind = 'opt'; Title = 'Ajustes aplicados'; Detail = 'Backup salvo para desfazer' } }
+    $o.Acts = @($acts | Sort-Object When -Descending | Select-Object -First 5)
 } catch { $o.Error = $_.Exception.Message }
 $o
 '@
 
 $script:Dash = $null
 $script:DashTask = $null
+$script:LiveRows = New-Object System.Collections.ArrayList   # leituras desta janela (grafico "Ao vivo")
 function Start-DashRefresh {
     if ($script:DashTask) { return }
     $ps = [powershell]::Create()
@@ -999,120 +1311,756 @@ function Start-DashRefresh {
     $script:DashTask = @{ PS = $ps; Handle = $ps.BeginInvoke() }
 }
 
+# Historico do grafico do Painel: lido e resumido fora da thread da janela (o CSV pode ter 30 mil linhas)
+$HistScript = @'
+param([string]$File, [string]$CfgFile)
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$o = @{ Series = @{}; Limits = @{ CPU = 90; RAM = 92; Commit = 90; DiscoLivrePct = 15; LatenciaMs = 25 }; Notas = @() }
+try {
+    if (Test-Path -LiteralPath $CfgFile) {
+        $al = (Get-Content -LiteralPath $CfgFile -Raw | ConvertFrom-Json).Alertas
+        foreach ($p in @(@('CPU', 'CpuMaxPct'), @('RAM', 'RamMaxPct'), @('Commit', 'CommitMaxPct'), @('DiscoLivrePct', 'DiscoLivreMinPct'), @('LatenciaMs', 'LatenciaDiscoMaxMs'), @('Sessoes', 'SessoesMax'))) {
+            if ($al -and $al.($p[1])) { $o.Limits[$p[0]] = [double]$al.($p[1]) }
+        }
+    }
+} catch { }
+try {
+    if (-not (Test-Path -LiteralPath $File)) { return $o }
+    $fs = New-Object System.IO.FileStream($File, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+    $sr = New-Object System.IO.StreamReader($fs, [Text.Encoding]::UTF8)
+    $names = @($sr.ReadLine().Split(';'))
+    $now = Get-Date
+    $cut = $now.AddDays(-30).ToString('yyyy-MM-dd HH:mm')
+    $want = 'CPU', 'RAM', 'Commit', 'DiscoLivrePct', 'LatenciaMs', 'Sessoes', 'Nota'
+    $idx = @{}; foreach ($n in $want) { $idx[$n] = [Array]::IndexOf($names, $n) }
+    $ranges = @{ d1 = 1.0; d7 = 7.0; d30 = 30.0 }
+    $acc = @{}; foreach ($rk in $ranges.Keys) { $acc[$rk] = @{}; foreach ($n in $want) { $acc[$rk][$n] = @{ B = New-Object 'System.Collections.Generic.SortedDictionary[int,double[]]'; Min = $null; Max = $null; Last = $null } } }
+    $nt = New-Object System.Collections.ArrayList
+    while ($null -ne ($line = $sr.ReadLine())) {
+        if ($line.Length -lt 16 -or [string]::CompareOrdinal($line, 0, $cut, 0, 16) -lt 0) { continue }
+        $c = $line.Split(';')
+        $d = [datetime]::MinValue
+        if (-not [datetime]::TryParseExact($c[0], 'yyyy-MM-dd HH:mm', $inv, 'None', [ref]$d)) { continue }
+        $age = ($now - $d).TotalDays
+        foreach ($n in $want) {
+            $i = $idx[$n]; $v = 0.0
+            if ($i -lt 0 -or $i -ge $c.Length -or -not [double]::TryParse($c[$i], [Globalization.NumberStyles]::Float, $inv, [ref]$v)) { continue }
+            if ($n -eq 'Nota') { [void]$nt.Add(@($d, $v)) }
+            foreach ($rk in $ranges.Keys) {
+                $len = $ranges[$rk]
+                if ($age -gt $len) { continue }
+                $a = $acc[$rk][$n]
+                if ($null -eq $a.Min -or $v -lt $a.Min) { $a.Min = $v }
+                if ($null -eq $a.Max -or $v -gt $a.Max) { $a.Max = $v }
+                $a.Last = $v
+                # ate 168 faixas de tempo por periodo; cada ponto e a media da faixa
+                $k = [int][Math]::Floor(($len - $age) / $len * 168)
+                $x = [double]$d.Ticks
+                if ($a.B.ContainsKey($k)) { $q = $a.B[$k]; $q[0] += $v; $q[1] += 1; $q[2] = $x } else { $a.B[$k] = [double[]]@($v, 1, $x) }
+            }
+        }
+    }
+    foreach ($rk in $ranges.Keys) {
+        $o.Series[$rk] = @{}
+        foreach ($n in $want) {
+            $a = $acc[$rk][$n]
+            $o.Series[$rk][$n] = @{ X = [double[]]@($a.B.Values | ForEach-Object { $_[2] }); Y = [double[]]@($a.B.Values | ForEach-Object { $_[0] / $_[1] }); Min = $a.Min; Max = $a.Max; Last = $a.Last }
+        }
+    }
+    $o.Notas = $nt.ToArray()
+} catch { $o.Error = $_.Exception.Message } finally { if ($sr) { $sr.Dispose() } elseif ($fs) { $fs.Dispose() } }
+$o
+'@
+$script:Hist = $null
+$script:HistTask = $null
+$script:LastHistStart = [datetime]::MinValue
+function Start-HistRefresh {
+    if ($script:HistTask) { return }
+    $script:LastHistStart = Get-Date
+    $ps = [powershell]::Create()
+    [void]$ps.AddScript($HistScript)
+    [void]$ps.AddParameters(@{ File = $HistoryFile; CfgFile = (Join-Path $env:ProgramData 'WTS_Suite\WTS_Suite.config.json') })
+    $script:HistTask = @{ PS = $ps; Handle = $ps.BeginInvoke() }
+}
+
 # ------------------------------------------------------------------------------
 # Paginas
 # ------------------------------------------------------------------------------
 $Pages = [ordered]@{}
-$Cards = @{}
+$DashUi = @{}
 
-function New-Card {
-    # Cartao de indicador: faixa de status a esquerda, icone, titulo, valor e detalhe
-    param([string]$Key, [string]$Title, [int]$Glyph = 0)
+# Indicadores do grafico: rotulo, unidade, campo da leitura ao vivo, texto do limite
+$ChartMetrics = [ordered]@{
+    RAM           = @('Memória em uso', '%', 'RamPct', 'Limite')
+    CPU           = @('Processador', '%', 'CPU', 'Limite')
+    Commit        = @('Memória virtual', '%', 'Commit', 'Limite')
+    DiscoLivrePct = @('Disco livre', '%', 'DiskPct', 'Mínimo')
+    LatenciaMs    = @('Latência do disco', ' ms', 'DiskLat', 'Limite')
+    Sessoes       = @('Sessões RDP', '', 'SessTotal', 'Limite')
+    Nota          = @('Nota de saúde', '', '', 'Nível bom')
+}
+$script:ChartMetric = 'RAM'
+$script:ChartRange = 'live'
+$script:ChartPicked = $false
+$script:ChartDraw = $null
+
+# ---------- PAINEL ----------
+function New-Kpi {
+    param([string]$Key, [string]$Title, [string]$Icon, [string]$Level, [bool]$First)
     $b = New-Object System.Windows.Controls.Border
-    $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.BorderSoft; $b.BorderThickness = '1'
-    $b.CornerRadius = '10'; $b.Margin = '0,0,14,14'; $b.MinHeight = 112
-    $g = New-Object System.Windows.Controls.Grid
-    $c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = '4'
-    $c1 = New-Object System.Windows.Controls.ColumnDefinition
-    [void]$g.ColumnDefinitions.Add($c0); [void]$g.ColumnDefinitions.Add($c1)
-    $bar = New-Object System.Windows.Controls.Border
-    $bar.CornerRadius = '10,0,0,10'; $bar.Background = Get-Brush $Pal.Border
-    [void]$g.Children.Add($bar)
+    $b.BorderBrush = Get-Brush $Pal.Border; $b.BorderThickness = $(if ($First) { '0' } else { '1,0,0,0' })
+    $b.Padding = $(if ($First) { '0,0,10,0' } else { '18,0,10,0' })
     $sp = New-Object System.Windows.Controls.StackPanel
-    $sp.Margin = '16,14,14,12'
-    [System.Windows.Controls.Grid]::SetColumn($sp, 1)
-    $hd = New-Object System.Windows.Controls.DockPanel
-    if ($HasIconFont -and $Glyph) {
-        $ic = New-TB ([string][char]$Glyph) 15 $Pal.TextFaint
-        $ic.FontFamily = $IconFont; $ic.TextWrapping = 'NoWrap'
-        [System.Windows.Controls.DockPanel]::SetDock($ic, 'Right')
-        [void]$hd.Children.Add($ic)
-    }
-    $t = New-TB $Title.ToUpper() 10.5 $Pal.TextDim -Bold
-    [void]$hd.Children.Add($t)
-    $v = New-TB '...' 27 $Pal.TextStrong -Bold -Margin '0,6,0,0'
-    $s = New-TB '' 11.5 $Pal.TextDim -Margin '0,2,0,0'
-    [void]$sp.Children.Add($hd); [void]$sp.Children.Add($v); [void]$sp.Children.Add($s)
-    [void]$g.Children.Add($sp)
-    $b.Child = $g
-    $Cards[$Key] = @{ Value = $v; Sub = $s; Border = $b; Bar = $bar }
+    $b.Child = $sp
+    $hd = New-Object System.Windows.Controls.StackPanel
+    $hd.Orientation = 'Horizontal'
+    $tile = New-Object System.Windows.Controls.Border
+    $tile.Width = 28; $tile.Height = 28; $tile.CornerRadius = '8'; $tile.Margin = '0,0,10,0'
+    [void]$hd.Children.Add($tile)
+    $tt = New-TB $Title 13 $Pal.TextDim
+    $tt.VerticalAlignment = 'Center'
+    [void]$hd.Children.Add($tt)
+    [void]$sp.Children.Add($hd)
+    $v = New-TB '--' 26 $Pal.TextStrong -Bold -Margin '0,7,0,0'
+    $s = New-TB '' 12 $Pal.TextDim -Margin '0,3,0,0'
+    [void]$sp.Children.Add($v); [void]$sp.Children.Add($s)
+    $DashUi["kpi_$Key"] = @{ Value = $v; Sub = $s; Tile = $tile; Icon = $Icon }
+    Set-Kpi $Key '--' 'coletando...' $Level
     return $b
 }
 
-function Set-Card {
-    param([string]$Key, [string]$Value, [string]$Sub, [string]$Level = 'ok')
-    $c = $Cards[$Key]; if (-not $c) { return }
-    $c.Value.Text = $Value; $c.Sub.Text = $Sub
-    $c.Value.FontSize = $(if ($Value.Length -gt 10) { 19 } else { 27 })
-    $col = switch ($Level) { 'ok' { $Pal.Ok } 'warn' { $Pal.Warn } 'crit' { $Pal.Crit } default { $Pal.TextStrong } }
-    $c.Value.Foreground = Get-Brush $col
-    $c.Bar.Background = Get-Brush $(switch ($Level) { 'ok' { $Pal.Ok } 'warn' { $Pal.Warn } 'crit' { $Pal.Crit } default { $Pal.Accent } })
+function Set-Kpi {
+    param([string]$Key, [string]$Value, [string]$Sub, [string]$Level)
+    $q = $DashUi["kpi_$Key"]; if (-not $q) { return }
+    $q.Value.Text = $Value; $q.Sub.Text = $Sub
+    if ($q.Level -ne $Level) {
+        $fg = $Pal.Info; $bgc = $Pal.InfoSoft
+        switch ($Level) { 'crit' { $fg = $Pal.Crit; $bgc = $Pal.CritSoft } 'warn' { $fg = $Pal.Warn; $bgc = $Pal.WarnSoft } 'ok' { $fg = $Pal.Ok; $bgc = $Pal.OkSoft } }
+        $q.Tile.Background = Get-Brush $bgc
+        $q.Tile.Child = New-Icon $q.Icon 16 $fg
+        $q.Level = $Level
+    }
 }
 
-# ---------- PAINEL ----------
+function New-Meter {
+    param([string]$Key, [string]$Title)
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.Margin = '0,0,0,12'
+    $hd = New-Object System.Windows.Controls.DockPanel
+    $v = New-TB '--' 12.5 $Pal.TextStrong -Bold
+    [System.Windows.Controls.DockPanel]::SetDock($v, 'Right')
+    [void]$hd.Children.Add($v)
+    [void]$hd.Children.Add((New-TB $Title 12.5 $Pal.TextDim))
+    [void]$sp.Children.Add($hd)
+    $g = New-Object System.Windows.Controls.Grid
+    $g.Height = 6; $g.Margin = '0,6,0,0'
+    $fill = New-ColDef '0*'; $rest = New-ColDef '100*'
+    [void]$g.ColumnDefinitions.Add($fill); [void]$g.ColumnDefinitions.Add($rest)
+    $tr = New-Object System.Windows.Controls.Border
+    $tr.Background = Get-Brush $Pal.Track; $tr.CornerRadius = '3'
+    [System.Windows.Controls.Grid]::SetColumnSpan($tr, 2)
+    $fl = New-Object System.Windows.Controls.Border
+    $fl.Background = Get-Brush $Pal.InfoFill; $fl.CornerRadius = '3'
+    [void]$g.Children.Add($tr); [void]$g.Children.Add($fl)
+    [void]$sp.Children.Add($g)
+    $DashUi["bar_$Key"] = @{ Value = $v; Fill = $fill; Rest = $rest; Bar = $fl; Box = $sp }
+    return $sp
+}
+
+function Set-Meter {
+    param([string]$Key, $Pct, [double]$WarnAt, [double]$CritAt)
+    $q = $DashUi["bar_$Key"]; if (-not $q) { return }
+    if ($null -eq $Pct) { $q.Value.Text = 'n/d'; $Pct = 0 } else { $q.Value.Text = "$Pct%" }
+    $n = [Math]::Max(0, [Math]::Min(100, [double]$Pct))
+    $q.Fill.Width = New-Object System.Windows.GridLength($n, [System.Windows.GridUnitType]::Star)
+    $q.Rest.Width = New-Object System.Windows.GridLength((100 - $n), [System.Windows.GridUnitType]::Star)
+    $q.Bar.Background = Get-Brush $(if ($n -gt $CritAt) { $Pal.CritFill } elseif ($n -gt $WarnAt) { $Pal.WarnFill } else { $Pal.InfoFill })
+}
+
+function New-ListRow {
+    # Linha titulo + detalhe a esquerda e valor a direita, com divisoria opcional
+    param([string]$Title, [string]$Sub, [string]$Right, [bool]$Line, [string]$RightColor = '')
+    $b = New-Object System.Windows.Controls.Border
+    $b.Padding = '14,9,14,10'; $b.BorderBrush = Get-Brush $Pal.Border
+    if ($Line) { $b.BorderThickness = '0,1,0,0' }
+    $dp = New-Object System.Windows.Controls.DockPanel
+    $b.Child = $dp
+    $r = New-TB $Right 12 $(if ($RightColor) { $RightColor } else { $Pal.TextDim }) -Bold:([bool]$RightColor) -Margin '8,0,0,0'
+    $r.VerticalAlignment = 'Center'; $r.MaxWidth = 130; $r.TextAlignment = 'Right'
+    [System.Windows.Controls.DockPanel]::SetDock($r, 'Right')
+    [void]$dp.Children.Add($r)
+    $sp = New-Object System.Windows.Controls.StackPanel
+    $sp.VerticalAlignment = 'Center'
+    $tt = New-TB $Title 13 $Pal.TextStrong -Bold
+    $tt.TextWrapping = 'NoWrap'; $tt.TextTrimming = 'CharacterEllipsis'
+    [void]$sp.Children.Add($tt)
+    if ($Sub) { [void]$sp.Children.Add((New-TB $Sub 11.5 $Pal.TextDim -Margin '0,1,0,0')) }
+    [void]$dp.Children.Add($sp)
+    return $b
+}
+
 function Build-PageDashboard {
-    $root = New-Object System.Windows.Controls.StackPanel
-    $grid = New-Object System.Windows.Controls.Primitives.UniformGrid
-    $grid.Columns = 5
+    $root = New-Object System.Windows.Controls.Grid
+    $root.Margin = '0,0,8,0'
+    $cMain = New-ColDef '*'; $cSide = New-ColDef '290'
+    [void]$root.ColumnDefinitions.Add($cMain); [void]$root.ColumnDefinitions.Add($cSide)
+    foreach ($i in 1, 2) { $rd = New-Object System.Windows.Controls.RowDefinition; $rd.Height = 'Auto'; [void]$root.RowDefinitions.Add($rd) }
+    $main = New-Object System.Windows.Controls.StackPanel
+    $sideBox = New-Object System.Windows.Controls.Border
+    $sideBox.BorderBrush = Get-Brush $Pal.Border; $sideBox.BorderThickness = '1,0,0,0'; $sideBox.Margin = '18,0,0,0'; $sideBox.Padding = '18,0,0,0'
+    $side = New-Object System.Windows.Controls.StackPanel
+    $sideBox.Child = $side
+    [System.Windows.Controls.Grid]::SetColumn($sideBox, 1)
+    [void]$root.Children.Add($main); [void]$root.Children.Add($sideBox)
+    $DashUi.SideBox = $sideBox; $DashUi.SideCol = $cSide; $DashUi.Stacked = $false
+    # Janela estreita (RDP em tela pequena): a coluna da direita desce para baixo do conteudo
+    $root.Add_SizeChanged({
+        param($s, $e)
+        $st = ($e.NewSize.Width -lt 900)
+        if ($DashUi.MidCol) { $DashUi.MidCol.Width = $(if ($e.NewSize.Width -lt 780) { '236' } else { '290' }) }
+        if ($st -eq $DashUi.Stacked) { return }
+        $DashUi.Stacked = $st
+        if ($st) {
+            $DashUi.SideCol.Width = '0'; $DashUi.SideBox.Margin = '0'; $DashUi.SideBox.Padding = '0'; $DashUi.SideBox.BorderThickness = '0'
+            [System.Windows.Controls.Grid]::SetColumn($DashUi.SideBox, 0); [System.Windows.Controls.Grid]::SetRow($DashUi.SideBox, 1)
+        } else {
+            $DashUi.SideCol.Width = '290'; $DashUi.SideBox.Margin = '18,0,0,0'; $DashUi.SideBox.Padding = '18,0,0,0'; $DashUi.SideBox.BorderThickness = '1,0,0,0'
+            [System.Windows.Controls.Grid]::SetColumn($DashUi.SideBox, 1); [System.Windows.Controls.Grid]::SetRow($DashUi.SideBox, 0)
+        }
+    })
+
+    # Aviso de versao nova
     $script:UpdBanner = New-Object System.Windows.Controls.Border
-    $script:UpdBanner.Background = Get-Brush $Pal.AccentSoft; $script:UpdBanner.BorderBrush = Get-Brush $Pal.AccentDeep; $script:UpdBanner.BorderThickness = '1'
-    $script:UpdBanner.CornerRadius = '8'; $script:UpdBanner.Padding = '14,8'; $script:UpdBanner.Margin = '0,0,0,12'; $script:UpdBanner.Visibility = 'Collapsed'
+    $script:UpdBanner.Background = Get-Brush $Pal.AccentSoft; $script:UpdBanner.BorderBrush = Get-Brush $Pal.Accent; $script:UpdBanner.BorderThickness = '1'
+    $script:UpdBanner.CornerRadius = '10'; $script:UpdBanner.Padding = '14,8'; $script:UpdBanner.Margin = '0,0,0,14'; $script:UpdBanner.Visibility = 'Collapsed'
     $ub = New-Object System.Windows.Controls.DockPanel
     $ubBtn = New-ActionButton 'Atualizar' 'upd_apply' 'Primary'
     $ubBtn.Margin = '0'
     [System.Windows.Controls.DockPanel]::SetDock($ubBtn, 'Right')
     [void]$ub.Children.Add($ubBtn)
-    $script:UpdText = New-TB '' 13 $Pal.TextStrong -Margin '0,6,0,0'
+    $script:UpdText = New-TB '' 13 $Pal.TextStrong
+    $script:UpdText.VerticalAlignment = 'Center'
     [void]$ub.Children.Add($script:UpdText)
     $script:UpdBanner.Child = $ub
-    [void]$root.Children.Add($script:UpdBanner)
-    foreach ($c in @(@('cpu', 'Processador', 0xE9D9), @('ram', 'Memoria', 0xE964), @('commit', 'Memoria virtual', 0xE8B7), @('disk', 'Disco do sistema', 0xEDA2), @('nota', 'Nota de saude', 0xE9F9),
-                     @('sess', 'Sessoes RDP', 0xE716), @('reboot', 'Reboot pendente', 0xE777), @('uptime', 'Ligado ha', 0xE823), @('plat', 'Plataforma', 0xE7F4), @('alert', 'Alertas', 0xEA8F))) {
-        [void]$grid.Children.Add((New-Card $c[0] $c[1] $c[2]))
+    [void]$main.Children.Add($script:UpdBanner)
+
+    # 1) Saude do servidor
+    $f = New-Frame 'Saúde do servidor' '18,16,8,16'
+    $DashUi.HealthPill = New-Object System.Windows.Controls.ContentControl
+    $DashUi.HealthPill.Margin = '10,0,0,0'; $DashUi.HealthPill.VerticalAlignment = 'Center'; $DashUi.HealthPill.Focusable = $false
+    $DashUi.HealthWhen = New-TB '' 12.5 $Pal.TextDim -Margin '10,0,0,0'
+    $DashUi.HealthWhen.VerticalAlignment = 'Center'
+    [void]$f.Left.Children.Add($DashUi.HealthPill); [void]$f.Left.Children.Add($DashUi.HealthWhen)
+    $b1 = New-ActionButton '' 'client_report' 'Act' 'Roda o diagnóstico e gera o relatório para o cliente (não altera nada)'
+    $b1.Content = New-IconText 'download' 'Relatório'
+    $b2 = New-ActionButton 'Diagnóstico completo' 'diag_full' 'Act' 'Atualiza a nota de saúde. Só leitura.'
+    $b3 = New-ActionButton '' 'smart_run' 'Primary' 'Análise inteligente: encontra problemas e sugere correções. Só leitura.'
+    $b3.Content = New-IconText 'refresh' 'Analisar agora'
+    foreach ($x in $b1, $b2, $b3) { $x.Margin = '8,0,0,0'; $x.MinHeight = 30; $x.Padding = '12,0'; [void]$f.Right.Children.Add($x) }
+    $kg = New-Object System.Windows.Controls.Primitives.UniformGrid
+    $kg.Columns = 4
+    [void]$kg.Children.Add((New-Kpi 'nota' 'Nota de saúde' 'target' 'info' $true))
+    [void]$kg.Children.Add((New-Kpi 'crit' 'Críticos' 'warn' 'crit' $false))
+    [void]$kg.Children.Add((New-Kpi 'alert' 'Alertas' 'bell' 'warn' $false))
+    [void]$kg.Children.Add((New-Kpi 'sess' 'Sessões RDP' 'users' 'info' $false))
+    [void]$f.Panel.Children.Add($kg)
+    [void]$main.Children.Add($f.Border)
+
+    # 2) Grafico + rosca
+    $mid = New-Object System.Windows.Controls.Grid
+    [void]$mid.ColumnDefinitions.Add((New-ColDef '*')); [void]$mid.ColumnDefinitions.Add((New-ColDef '16')); $DashUi.MidCol = New-ColDef '290'; [void]$mid.ColumnDefinitions.Add($DashUi.MidCol)
+    $fc = New-Frame 'Uso no tempo' '16,12,16,10'
+    $DashUi.ChartCombo = New-Object System.Windows.Controls.ComboBox
+    $DashUi.ChartCombo.Width = 142; $DashUi.ChartCombo.Height = 28; $DashUi.ChartCombo.Margin = '0,0,8,0'; $DashUi.ChartCombo.FontSize = 12
+    foreach ($k in $ChartMetrics.Keys) { [void]$DashUi.ChartCombo.Items.Add($ChartMetrics[$k][0]) }
+    $DashUi.ChartCombo.SelectedIndex = 0
+    $DashUi.ChartCombo.Add_SelectionChanged({
+        $script:ChartMetric = @($ChartMetrics.Keys)[$DashUi.ChartCombo.SelectedIndex]
+        if ($script:ChartMetric -eq 'Nota' -and $script:ChartRange -eq 'live') { $DashUi.ChartSeg.Map['d30'].IsChecked = $true; $script:ChartRange = 'd30' }
+        Update-DashChart
+    })
+    [void]$fc.Right.Children.Add($DashUi.ChartCombo)
+    $DashUi.ChartSeg = New-SegBar @(@('live', 'Ao vivo'), @('d1', '24 h'), @('d7', '7 dias'), @('d30', '30 dias')) 'dashRange' $script:ChartRange 'Set-ChartRange'
+    [void]$fc.Right.Children.Add($DashUi.ChartSeg.Border)
+    $st = New-Object System.Windows.Controls.Primitives.UniformGrid
+    $st.Columns = 3; $st.Margin = '0,0,0,10'
+    $first = $true
+    foreach ($k in @(@('now', 'Agora'), @('min', 'Mais baixa'), @('max', 'Mais alta'))) {
+        $bx = New-Object System.Windows.Controls.Border
+        $bx.BorderBrush = Get-Brush $Pal.Border; $bx.BorderThickness = $(if ($first) { '0' } else { '1,0,0,0' }); $bx.Padding = $(if ($first) { '0' } else { '14,0,0,0' })
+        $sx = New-Object System.Windows.Controls.StackPanel
+        [void]$sx.Children.Add((New-TB $k[1] 12 $Pal.TextDim))
+        $DashUi["st_$($k[0])"] = New-TB '--' 17 $Pal.TextStrong -Bold -Margin '0,1,0,0'
+        [void]$sx.Children.Add($DashUi["st_$($k[0])"])
+        $bx.Child = $sx
+        [void]$st.Children.Add($bx)
+        $first = $false
     }
-    [void]$root.Children.Add($grid)
+    [void]$fc.Panel.Children.Add($st)
+    $lgBox = New-Object System.Windows.Controls.Border
+    $lgBox.BorderBrush = Get-Brush $Pal.Border; $lgBox.BorderThickness = '0,1,0,0'; $lgBox.Padding = '0,8,0,2'
+    $lgd = New-Object System.Windows.Controls.StackPanel
+    $lgd.Orientation = 'Horizontal'; $lgd.HorizontalAlignment = 'Right'
+    foreach ($k in 'line', 'limit') {
+        $ln = New-Object System.Windows.Shapes.Line
+        $ln.X1 = 0; $ln.X2 = 16; $ln.Y1 = 1; $ln.Y2 = 1; $ln.StrokeThickness = 2; $ln.VerticalAlignment = 'Center'; $ln.Margin = '14,0,6,0'
+        $ln.Stroke = Get-Brush $(if ($k -eq 'line') { $Pal.Accent } else { $Pal.TextDim })
+        if ($k -eq 'limit') { $ln.StrokeThickness = 1.4; $ln.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse('3 2') }
+        $DashUi["lgl_$k"] = $ln
+        $DashUi["lg_$k"] = New-TB '' 11.5 $Pal.TextDim
+        [void]$lgd.Children.Add($ln); [void]$lgd.Children.Add($DashUi["lg_$k"])
+    }
+    $lgBox.Child = $lgd
+    [void]$fc.Panel.Children.Add($lgBox)
+    $DashUi.Chart = New-Object System.Windows.Controls.Canvas
+    $DashUi.Chart.Height = 258; $DashUi.Chart.Background = [System.Windows.Media.Brushes]::Transparent; $DashUi.Chart.ClipToBounds = $true
+    $DashUi.Chart.Add_SizeChanged({ Update-DashChart })
+    $DashUi.Chart.Add_MouseMove({ param($s, $e) Show-ChartTip $e.GetPosition($s).X })
+    $DashUi.Chart.Add_MouseLeave({ Hide-ChartTip })
+    [void]$fc.Panel.Children.Add($DashUi.Chart)
+    [void]$mid.Children.Add($fc.Border)
 
-    $s = New-Section 'Acoes rapidas' 'O diagnostico e a simulacao nao alteram nada. O relatorio HTML abre pelo botao "Abrir relatorio" no rodape.'
+    $fd = New-Frame 'Sugestões por gravidade' '0,16,0,10'
+    $DashUi.Donut = New-Object System.Windows.Controls.Canvas
+    $DashUi.Donut.Width = 156; $DashUi.Donut.Height = 156; $DashUi.Donut.HorizontalAlignment = 'Center'; $DashUi.Donut.Margin = '0,2,0,16'
+    [void]$fd.Panel.Children.Add($DashUi.Donut)
+    $lb = New-Object System.Windows.Controls.Border
+    $lb.BorderBrush = Get-Brush $Pal.Border; $lb.BorderThickness = '0,1,0,0'; $lb.Padding = '14,10,14,2'
+    $DashUi.DonutList = New-Object System.Windows.Controls.StackPanel
+    $lb.Child = $DashUi.DonutList
+    [void]$fd.Panel.Children.Add($lb)
+    $DashUi.CallBox = New-Object System.Windows.Controls.Border
+    $DashUi.CallBox.CornerRadius = '9'; $DashUi.CallBox.Padding = '12,7,8,7'; $DashUi.CallBox.Margin = '10,6,10,0'
+    [void]$fd.Panel.Children.Add($DashUi.CallBox)
+    [System.Windows.Controls.Grid]::SetColumn($fd.Border, 2)
+    [void]$mid.Children.Add($fd.Border)
+    [void]$main.Children.Add($mid)
+
+    # 3) Tabela de sugestoes
+    $ft = New-Frame 'Sugestões da análise' '0'
+    $DashUi.SugFrame = $ft
+    [void]$main.Children.Add($ft.Border)
+
+    # 4) Acoes rapidas (as que nao estao no topo)
+    $fa = New-Frame 'Ações rápidas' '16,14,8,6'
     $row = New-Row
-    [void]$row.Children.Add((New-PlainButton 'Analise inteligente' { Show-Page 'smart'; Invoke-ActionKey 'smart_run' } 'Primary'))
-    [void]$row.Children.Add((New-ActionButton 'Diagnostico completo' 'diag_full'))
-    [void]$row.Children.Add((New-ActionButton 'Simular otimizacao (perfil Padrao)' 'opt_sim_padrao'))
-    [void]$row.Children.Add((New-ActionButton 'E seguro reiniciar?' 'boot_risk'))
+    [void]$row.Children.Add((New-ActionButton 'Simular otimização (perfil Padrão)' 'opt_sim_padrao' 'Act' 'Mostra o que mudaria. Não altera nada.'))
+    [void]$row.Children.Add((New-ActionButton 'É seguro reiniciar?' 'boot_risk'))
     [void]$row.Children.Add((New-ActionButton 'Gerar pacote para suporte' 'support'))
-    [void]$s.Panel.Children.Add($row)
-    [void]$root.Children.Add($s.Border)
+    [void]$fa.Panel.Children.Add($row)
+    [void]$main.Children.Add($fa.Border)
 
-    $s2 = New-Section 'Situacao' ''
-    $script:DashInfo = New-TB 'Coletando...' 13 $Pal.Text
-    [void]$s2.Panel.Children.Add($script:DashInfo)
-    [void]$root.Children.Add($s2.Border)
+    # Coluna da direita
+    $fm = New-Frame 'Saúde da máquina' '16,14,16,12'
+    [void]$fm.Right.Children.Add((New-LinkButton 'Histórico' { Show-Page 'health' }))
+    [void]$fm.Panel.Children.Add((New-Meter 'cpu' 'CPU em uso'))
+    [void]$fm.Panel.Children.Add((New-Meter 'ram' 'Memória em uso'))
+    [void]$fm.Panel.Children.Add((New-Meter 'commit' 'Memória virtual em uso'))
+    [void]$fm.Panel.Children.Add((New-Meter 'disk' "Disco $env:SystemDrive em uso"))
+    $DashUi['bar_commit'].Box.ToolTip = 'Acima de 90% os programas começam a falhar'
+    $DashUi.MachineInfo = New-TB 'Coletando...' 12 $Pal.TextDim
+    [void]$fm.Panel.Children.Add($DashUi.MachineInfo)
+    [void]$side.Children.Add($fm.Border)
+
+    $fs = New-Frame 'Situação' '0'
+    $DashUi.SitList = $fs.Panel
+    [void]$side.Children.Add($fs.Border)
+
+    $fe = New-Frame 'Últimas atividades' '14,14,14,4'
+    [void]$fe.Right.Children.Add((New-LinkButton 'Ver logs' { Start-Process explorer.exe $LogRoot }))
+    $DashUi.ActList = $fe.Panel
+    [void]$side.Children.Add($fe.Border)
+
+    $fu = New-Frame 'Sessões por memória' '0'
+    [void]$fu.Right.Children.Add((New-LinkButton 'Ver sessões' { Show-Page 'sess' }))
+    $DashUi.UserList = $fu.Panel
+    [void]$side.Children.Add($fu.Border)
+    $DashUi.Ready = $true
     return $root
+}
+
+function Set-ChartRange { param([string]$Key) $script:ChartRange = $Key; $script:ChartPicked = $true; Update-DashChart }
+
+function Get-ChartSeries {
+    $m = $script:ChartMetric
+    if ($script:ChartRange -ne 'live') {
+        if ($script:Hist -and $script:Hist.Series[$script:ChartRange]) { return $script:Hist.Series[$script:ChartRange][$m] }
+        return $null
+    }
+    $fld = $ChartMetrics[$m][2]
+    if (-not $fld) { return $null }
+    $xs = New-Object 'System.Collections.Generic.List[double]'; $ys = New-Object 'System.Collections.Generic.List[double]'
+    foreach ($q in $script:LiveRows) { if ($null -ne $q[$fld]) { $xs.Add([double]$q.When.Ticks); $ys.Add([double]$q[$fld]) } }
+    if ($ys.Count -eq 0) { return $null }
+    $mm = $ys | Measure-Object -Minimum -Maximum
+    return @{ X = $xs.ToArray(); Y = $ys.ToArray(); Min = $mm.Minimum; Max = $mm.Maximum; Last = $ys[$ys.Count - 1] }
+}
+
+function Add-CanvasText {
+    param($Canvas, [string]$Text, [double]$Left, [double]$Top, [double]$Width = 0, [string]$Align = 'Left')
+    $lb = New-TB $Text 11 $Pal.TextDim
+    $lb.TextWrapping = 'NoWrap'
+    if ($Width -gt 0) { $lb.Width = $Width; $lb.TextAlignment = $Align }
+    [System.Windows.Controls.Canvas]::SetLeft($lb, $Left); [System.Windows.Controls.Canvas]::SetTop($lb, $Top)
+    [void]$Canvas.Children.Add($lb)
+}
+
+function Update-DashChart {
+    if (-not $DashUi.Ready) { return }
+    $cv = $DashUi.Chart
+    $cv.Children.Clear(); $script:ChartDraw = $null
+    $wid = $cv.ActualWidth; $hei = $cv.Height
+    if ($wid -lt 120) { return }
+    $meta = $ChartMetrics[$script:ChartMetric]; $unit = $meta[1]
+    $lim = if ($script:ChartMetric -eq 'Nota') { 75 } elseif ($script:Hist) { $script:Hist.Limits[$script:ChartMetric] } else { $null }
+    $DashUi.lg_line.Text = $meta[0]
+    $DashUi.lg_limit.Text = if ($lim) { "$($meta[3]) ($(Format-Num $lim)$unit)" } else { '' }
+    $DashUi.lgl_limit.Visibility = if ($lim) { 'Visible' } else { 'Collapsed' }
+    $ser = Get-ChartSeries
+    foreach ($k in @(@('now', 'Last'), @('min', 'Min'), @('max', 'Max'))) {
+        $DashUi["st_$($k[0])"].Text = if ($ser -and $null -ne $ser[$k[1]]) { "$(Format-Num $ser[$k[1]])$unit" } else { '--' }
+    }
+    $padL = 34.0; $padT = 10.0; $padB = 24.0; $padR = 8.0
+    $pw = $wid - $padL - $padR; $ph = $hei - $padT - $padB
+    $top = 100.0
+    if ($unit -ne '%' -and $script:ChartMetric -ne 'Nota') {
+        $top = 4.0
+        foreach ($cand in @($(if ($ser -and $null -ne $ser.Max) { $ser.Max } else { 0 }), $(if ($lim) { $lim } else { 0 }))) { $top = [Math]::Max($top, [Math]::Ceiling([double]$cand * 1.15 / 4) * 4) }
+    }
+    foreach ($q in 0, 0.25, 0.5, 0.75, 1) {
+        $y = $padT + $ph - $q * $ph
+        $ln = New-Object System.Windows.Shapes.Line
+        $ln.X1 = $padL; $ln.X2 = $wid - $padR; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.BorderSoft; $ln.StrokeThickness = 1
+        [void]$cv.Children.Add($ln)
+        Add-CanvasText $cv ([string][Math]::Round($top * $q)) 0 ($y - 8)
+    }
+    if (-not $ser -or @($ser.Y).Count -lt 2) {
+        $msg = if ($script:ChartRange -eq 'live') { if ($script:ChartMetric -eq 'Nota') { 'A nota de saúde só aparece em 24 h, 7 ou 30 dias.' } else { 'Coletando: o gráfico aparece a partir da segunda leitura (15 s).' } } else { 'Sem histórico neste período. Ligue a tarefa de alertas em Configurações para registrar a cada poucos minutos.' }
+        $tb = New-TB $msg 12.5 $Pal.TextDim
+        $tb.Width = [Math]::Min(340, $pw - 20); $tb.TextAlignment = 'Center'; $tb.Background = Get-Brush $Pal.Surface; $tb.Padding = '8,6'
+        [System.Windows.Controls.Canvas]::SetLeft($tb, $padL + ($pw - $tb.Width) / 2); [System.Windows.Controls.Canvas]::SetTop($tb, $padT + $ph / 2 - 22)
+        [void]$cv.Children.Add($tb)
+        return
+    }
+    $x0 = [double]$ser.X[0]; $cnt = @($ser.X).Count; $span = [Math]::Max(1.0, [double]$ser.X[$cnt - 1] - $x0)
+    $pts = New-Object System.Windows.Media.PointCollection
+    for ($i = 0; $i -lt $cnt; $i++) {
+        $pts.Add((New-Object System.Windows.Point(($padL + ([double]$ser.X[$i] - $x0) / $span * $pw), ($padT + $ph - [Math]::Min(1.0, [double]$ser.Y[$i] / $top) * $ph))))
+    }
+    $ar = New-Object System.Windows.Shapes.Polygon
+    $ap = $pts.Clone()
+    $ap.Add((New-Object System.Windows.Point(($padL + $pw), ($padT + $ph)))); $ap.Add((New-Object System.Windows.Point($padL, ($padT + $ph))))
+    $ar.Points = $ap; $ar.Fill = Get-Brush $Pal.Area; $ar.Opacity = 0.75
+    [void]$cv.Children.Add($ar)
+    if ($lim) {
+        $y = $padT + $ph - [Math]::Min(1.0, [double]$lim / $top) * $ph
+        $ln = New-Object System.Windows.Shapes.Line
+        $ln.X1 = $padL; $ln.X2 = $padL + $pw; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.TextDim; $ln.StrokeThickness = 1.3
+        $ln.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse('4 3')
+        [void]$cv.Children.Add($ln)
+    }
+    $pl = New-Object System.Windows.Shapes.Polyline
+    $pl.Points = $pts; $pl.Stroke = Get-Brush $Pal.Accent; $pl.StrokeThickness = 2; $pl.StrokeLineJoin = 'Round'
+    [void]$cv.Children.Add($pl)
+    $fmt = if ($script:ChartRange -in 'live', 'd1') { 'HH:mm' } else { 'dd/MM' }
+    $ticks = [Math]::Max(2, [Math]::Min(7, [int][Math]::Floor($pw / 78)))
+    $prev = ''
+    for ($i = 0; $i -lt $ticks; $i++) {
+        $q = $i / ($ticks - 1)
+        $lbl = (New-Object datetime ([long]($x0 + $span * $q))).ToString($fmt)
+        if ($lbl -eq $prev) { continue }
+        $prev = $lbl
+        $al = if ($i -eq 0) { 'Left' } elseif ($i -eq $ticks - 1) { 'Right' } else { 'Center' }
+        $lx = $padL + $q * $pw - $(if ($i -eq 0) { 0 } elseif ($i -eq $ticks - 1) { 60 } else { 30 })
+        Add-CanvasText $cv $lbl $lx ($hei - 16) 60 $al
+    }
+    # Marcador e balao (aparecem com o mouse)
+    $mk = New-Object System.Windows.Shapes.Ellipse
+    $mk.Width = 10; $mk.Height = 10; $mk.Fill = Get-Brush $Pal.Surface; $mk.Stroke = Get-Brush $Pal.Accent; $mk.StrokeThickness = 2; $mk.Visibility = 'Hidden'
+    [void]$cv.Children.Add($mk)
+    $tip = New-Object System.Windows.Controls.Border
+    $tip.Background = Get-Brush $Pal.Surface; $tip.BorderBrush = Get-Brush $Pal.Border; $tip.BorderThickness = '1'; $tip.CornerRadius = '8'; $tip.Padding = '10,6'; $tip.Width = 158; $tip.Visibility = 'Hidden'; $tip.IsHitTestVisible = $false
+    $ts = New-Object System.Windows.Controls.StackPanel
+    $t1 = New-TB '' 11.5 $Pal.TextStrong -Bold; $t2 = New-TB '' 11.5 $Pal.TextDim -Margin '0,1,0,0'
+    [void]$ts.Children.Add($t1); [void]$ts.Children.Add($t2)
+    $tip.Child = $ts
+    [void]$cv.Children.Add($tip)
+    $script:ChartDraw = @{ Pts = $pts; Ser = $ser; Mk = $mk; Tip = $tip; T1 = $t1; T2 = $t2; Name = $meta[0]; Unit = $unit; Wid = $wid }
+}
+
+function Show-ChartTip {
+    param([double]$MouseX)
+    $q = $script:ChartDraw; if (-not $q) { return }
+    $best = 0; $bd = [double]::MaxValue
+    for ($i = 0; $i -lt $q.Pts.Count; $i++) { $dd = [Math]::Abs($q.Pts[$i].X - $MouseX); if ($dd -lt $bd) { $bd = $dd; $best = $i } }
+    $p = $q.Pts[$best]
+    [System.Windows.Controls.Canvas]::SetLeft($q.Mk, $p.X - 5); [System.Windows.Controls.Canvas]::SetTop($q.Mk, $p.Y - 5)
+    $q.T1.Text = (New-Object datetime ([long]$q.Ser.X[$best])).ToString("dd/MM 'às' HH:mm")
+    $q.T2.Text = "$($q.Name): $(Format-Num $q.Ser.Y[$best])$($q.Unit)"
+    $lx = $p.X + 12; if ($lx + 160 -gt $q.Wid) { $lx = $p.X - 170 }
+    $ly = $p.Y + 10; if ($ly -gt 160) { $ly = $p.Y - 56 }
+    [System.Windows.Controls.Canvas]::SetLeft($q.Tip, [Math]::Max(0, $lx)); [System.Windows.Controls.Canvas]::SetTop($q.Tip, [Math]::Max(0, $ly))
+    $q.Mk.Visibility = 'Visible'; $q.Tip.Visibility = 'Visible'
+}
+function Hide-ChartTip { if ($script:ChartDraw) { $script:ChartDraw.Mk.Visibility = 'Hidden'; $script:ChartDraw.Tip.Visibility = 'Hidden' } }
+
+# ---------- Rosca e tabela de sugestoes (ultima analise inteligente) ----------
+$SevInfo = [ordered]@{ Critico = @('Críticas', 'Crítica', 'crit', 'CritFill'); Alto = @('Altas', 'Alta', 'warn', 'WarnFill'); Medio = @('Médias', 'Média', 'info', 'InfoFill'); Baixo = @('Baixas', 'Baixa', 'neutral', 'LowFill') }
+$script:SugFilter = 'all'
+function Set-SugFilter { param([string]$Key) $script:SugFilter = $Key; Update-DashTable }
+
+function Get-ArcGeometry {
+    # Fatia da rosca de $A0 a $A1 (0 a 1, sentido horario a partir do topo)
+    param([double]$A0, [double]$A1, [double]$Ctr, [double]$Rad)
+    $p0 = $A0 * 2 * [Math]::PI; $p1 = $A1 * 2 * [Math]::PI
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $big = if (($A1 - $A0) -gt 0.5) { 1 } else { 0 }
+    return [System.Windows.Media.Geometry]::Parse([string]::Format($inv, 'M{0:0.###},{1:0.###} A{2},{2} 0 {3} 1 {4:0.###},{5:0.###}',
+        ($Ctr + $Rad * [Math]::Sin($p0)), ($Ctr - $Rad * [Math]::Cos($p0)), $Rad, $big, ($Ctr + $Rad * [Math]::Sin($p1)), ($Ctr - $Rad * [Math]::Cos($p1))))
+}
+
+function Get-OpenFindings { if (-not $script:SmartData) { return @() }; return @($script:SmartData.Sugestoes | Where-Object { $_ -and -not $_.Ignorada }) }
+
+function Update-DashSmart {
+    if (-not $script:SmartData -and (Test-Path -LiteralPath $SmartLastFile)) {
+        try { $script:SmartData = Get-Content -LiteralPath $SmartLastFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+    }
+    $open = @(Get-OpenFindings); $tot = $open.Count
+    Set-NavBadge 'smart' $tot
+    if (-not $DashUi.Ready) { return }
+    $cv = $DashUi.Donut; $cv.Children.Clear()
+    $cnt = @{}; foreach ($k in $SevInfo.Keys) { $cnt[$k] = @($open | Where-Object { $_.Severidade -eq $k }).Count }
+    $parts = @($SevInfo.Keys | Where-Object { $cnt[$_] -gt 0 })
+    if ($parts.Count -le 1) {
+        $el = New-Object System.Windows.Shapes.Ellipse
+        $el.Width = 152; $el.Height = 152; $el.StrokeThickness = 14
+        $el.Stroke = Get-Brush $(if ($parts.Count -eq 1) { $Pal[$SevInfo[$parts[0]][3]] } elseif ($script:SmartData) { $Pal.OkFill } else { $Pal.Track })
+        [System.Windows.Controls.Canvas]::SetLeft($el, 2); [System.Windows.Controls.Canvas]::SetTop($el, 2)
+        [void]$cv.Children.Add($el)
+    } else {
+        $at = 0.0
+        foreach ($k in $parts) {
+            $len = $cnt[$k] / $tot
+            $pt = New-Object System.Windows.Shapes.Path
+            $pt.Data = Get-ArcGeometry ($at + 0.008) ($at + $len - 0.008) 78 69
+            $pt.Stroke = Get-Brush $Pal[$SevInfo[$k][3]]; $pt.StrokeThickness = 14
+            [void]$cv.Children.Add($pt)
+            $at += $len
+        }
+    }
+    $ct = New-Object System.Windows.Controls.StackPanel
+    $ct.Width = 116
+    $c1 = New-TB 'Em aberto' 12 $Pal.TextDim; $c1.TextAlignment = 'Center'
+    $c2 = New-TB $(if ($script:SmartData) { "$tot" } else { '--' }) 25 $Pal.TextStrong -Bold; $c2.TextAlignment = 'Center'
+    [void]$ct.Children.Add($c1); [void]$ct.Children.Add($c2)
+    [System.Windows.Controls.Canvas]::SetLeft($ct, 20); [System.Windows.Controls.Canvas]::SetTop($ct, 50)
+    [void]$cv.Children.Add($ct)
+
+    $DashUi.DonutList.Children.Clear()
+    foreach ($k in $SevInfo.Keys) {
+        $g = New-Object System.Windows.Controls.Grid
+        $g.Margin = '0,0,0,8'
+        foreach ($w in '18', '*', 'Auto', '44') { [void]$g.ColumnDefinitions.Add((New-ColDef $w)) }
+        $dot = New-Object System.Windows.Shapes.Ellipse
+        $dot.Width = 9; $dot.Height = 9; $dot.HorizontalAlignment = 'Left'; $dot.VerticalAlignment = 'Center'; $dot.Fill = Get-Brush $Pal[$SevInfo[$k][3]]
+        [void]$g.Children.Add($dot)
+        $pct = if ($tot) { [Math]::Round($cnt[$k] / $tot * 100) } else { 0 }
+        $col = 1
+        foreach ($tb in (New-TB $SevInfo[$k][0] 12.5 $Pal.Text), (New-TB "$($cnt[$k])" 12.5 $Pal.TextStrong -Bold), (New-TB "$pct%" 12 $Pal.TextDim)) {
+            if ($col -eq 3) { $tb.HorizontalAlignment = 'Right' }
+            [System.Windows.Controls.Grid]::SetColumn($tb, $col); [void]$g.Children.Add($tb); $col++
+        }
+        [void]$DashUi.DonutList.Children.Add($g)
+    }
+
+    $crit = $cnt.Critico
+    if (-not $script:SmartData) { $lv = 'Info'; $ic = 'info'; $tx = 'Ainda sem análise'; $lk = 'Analisar' }
+    elseif ($crit -gt 0) { $lv = 'Crit'; $ic = 'warn'; $tx = $(if ($crit -eq 1) { '1 item crítico' } else { "$crit itens críticos" }); $lk = 'Corrigir' }
+    elseif ($tot -gt 0) { $lv = 'Warn'; $ic = 'info'; $tx = $(if ($tot -eq 1) { '1 sugestão em aberto' } else { "$tot sugestões em aberto" }); $lk = 'Revisar' }
+    else { $lv = 'Ok'; $ic = 'check'; $tx = 'Nada a corrigir'; $lk = 'Abrir' }
+    $DashUi.CallBox.Background = Get-Brush $Pal["${lv}Soft"]
+    $dp = New-Object System.Windows.Controls.DockPanel
+    $go = New-LinkButton $lk { if ($script:SmartData) { Show-Page 'smart' } else { Invoke-ActionKey 'smart_run' } }
+    $go.Foreground = Get-Brush $Pal[$lv]
+    [System.Windows.Controls.DockPanel]::SetDock($go, 'Right')
+    [void]$dp.Children.Add($go)
+    $ii = New-Icon $ic 15 $Pal[$lv]; $ii.Margin = '0,0,9,0'
+    [void]$dp.Children.Add($ii)
+    $tb = New-TB $tx 12.5 $Pal.Text; $tb.VerticalAlignment = 'Center'
+    [void]$dp.Children.Add($tb)
+    $DashUi.CallBox.Child = $dp
+
+    $rt = $DashUi.SugFrame.Right; $rt.Children.Clear()
+    if ($tot -gt 0) {
+        if ($script:SugFilter -ne 'all' -and -not $cnt[$script:SugFilter]) { $script:SugFilter = 'all' }
+        $its = @(, @('all', "Todas $tot"))
+        foreach ($k in $parts) { $its += , @($k, "$($SevInfo[$k][0]) $($cnt[$k])") }
+        [void]$rt.Children.Add((New-SegBar $its 'dashSug' $script:SugFilter 'Set-SugFilter').Border)
+    }
+    Update-DashTable
+}
+
+function New-SugRow {
+    param($Cells, [bool]$Head, $Finding)
+    $b = New-Object System.Windows.Controls.Border
+    $b.BorderBrush = Get-Brush $Pal.Border; $b.BorderThickness = $(if ($Head) { '0' } else { '0,1,0,0' })
+    $b.Padding = $(if ($Head) { '14,9' } else { '14,9,14,10' })
+    $g = New-Object System.Windows.Controls.Grid
+    foreach ($w in '86', '112', '1.25*', '*') { [void]$g.ColumnDefinitions.Add((New-ColDef $w)) }
+    for ($i = 0; $i -lt 4; $i++) {
+        $el = $Cells[$i]
+        if ($el -is [string]) { $el = New-TB $el 12 $Pal.TextDim; $el.VerticalAlignment = 'Center' }
+        $el.Margin = '0,0,14,0'
+        [System.Windows.Controls.Grid]::SetColumn($el, $i); [void]$g.Children.Add($el)
+    }
+    $b.Child = $g
+    return $b
+}
+
+function Update-DashTable {
+    $pn = $DashUi.SugFrame.Panel; $pn.Children.Clear()
+    $open = @(Get-OpenFindings)
+    if ($open.Count -eq 0) {
+        $msg = if ($script:SmartData) { 'Nenhum problema em aberto na última análise.' } else { 'Clique em "Analisar agora". A análise só lê o servidor e leva de 1 a 3 minutos.' }
+        [void]$pn.Children.Add((New-TB $msg 13 $Pal.TextDim -Margin '16,16,16,16'))
+        return
+    }
+    [void]$pn.Children.Add((New-SugRow @('Gravidade', 'Categoria', 'Sugestão', 'Correção') $true))
+    $rows = @($open | Where-Object { $script:SugFilter -eq 'all' -or $_.Severidade -eq $script:SugFilter })
+    foreach ($f in ($rows | Select-Object -First 8)) {
+        $si = $SevInfo[[string]$f.Severidade]
+        $cat = New-TB ([string]$f.Categoria) 12.5 $Pal.Text; $cat.VerticalAlignment = 'Center'
+        $sp = New-Object System.Windows.Controls.StackPanel
+        [void]$sp.Children.Add((New-TB ([string]$f.Titulo) 13 $Pal.TextStrong -Bold)); [void]$sp.Children.Add((New-TB ([string]$f.Problema) 11.5 $Pal.TextDim -Margin '0,1,0,0'))
+        [void]$pn.Children.Add((New-SugRow @((New-Pill $si[1] $si[2]), $cat, $sp, [string]$f.Correcao) $false))
+    }
+    $ft = New-Object System.Windows.Controls.Border
+    $ft.BorderBrush = Get-Brush $Pal.Border; $ft.BorderThickness = '0,1,0,0'; $ft.Padding = '10,7'
+    $more = $rows.Count - 8
+    $lk = New-LinkButton $(if ($more -gt 0) { "Ver mais $more e aplicar correções" } else { 'Revisar e aplicar correções' }) { Show-Page 'smart' }
+    $lk.HorizontalAlignment = 'Left'
+    $ft.Child = $lk
+    [void]$pn.Children.Add($ft)
+}
+
+function Get-Notices {
+    param($D)
+    $n = @()
+    if (-not $D) { return $n }
+    if ($D.Pending) { $n += , @('warn', 'Reinício pendente', "$($D.Pending). Programe fora do expediente.") }
+    if ($D.DiskPct -lt 15) { $n += , @($(if ($D.DiskPct -lt 10) { 'crit' } else { 'warn' }), 'Disco do sistema cheio', "$(Format-Num $D.DiskFree) GB livres ($($D.DiskPct)%).") }
+    if ($D.RamPct -gt 90) { $n += , @('crit', 'Memória no limite', "$($D.RamPct)% em uso.") }
+    if ($null -ne $D.Commit -and $D.Commit -gt 90) { $n += , @('crit', 'Memória virtual no limite', "$($D.Commit)% em uso. Acima disso os programas começam a falhar.") }
+    if ($D.SessDisc -gt 10) { $n += , @('warn', "$($D.SessDisc) sessões desconectadas", 'Ocupam memória. Veja a página Sessões.') }
+    if ($D.UptimeDays -gt 35) { $n += , @('warn', "Ligado há $([Math]::Floor($D.UptimeDays)) dias", 'Um reinício programado libera memória presa.') }
+    if ($script:UpdBanner -and $script:UpdBanner.Visibility -eq 'Visible') { $n += , @('info', 'Nova versão disponível', 'Use o botão Atualizar no Painel.') }
+    return $n
+}
+
+function Update-Notices {
+    $ns = @(Get-Notices $script:Dash)
+    $UI.BellBadge.Visibility = if ($ns.Count) { 'Visible' } else { 'Collapsed' }
+    $UI.TxtBell.Text = "$($ns.Count)"
+    $UI.BellList.Children.Clear()
+    [void]$UI.BellList.Children.Add((New-TB 'Avisos deste servidor' 13.5 $Pal.TextStrong -Bold -Margin '0,0,0,10'))
+    if ($ns.Count -eq 0) { [void]$UI.BellList.Children.Add((New-TB $(if ($script:Dash) { 'Nenhum aviso no momento.' } else { 'Coletando...' }) 12.5 $Pal.TextDim -Margin '0,0,0,10')) }
+    foreach ($q in $ns) {
+        $dp = New-Object System.Windows.Controls.DockPanel
+        $dp.Margin = '0,0,0,12'
+        $cl = switch ($q[0]) { 'crit' { $Pal.Crit } 'warn' { $Pal.Warn } default { $Pal.Info } }
+        $ic = New-Icon $(if ($q[0] -eq 'info') { 'info' } else { 'warn' }) 15 $cl; $ic.VerticalAlignment = 'Top'; $ic.Margin = '0,2,10,0'
+        [void]$dp.Children.Add($ic)
+        $sp = New-Object System.Windows.Controls.StackPanel
+        [void]$sp.Children.Add((New-TB $q[1] 12.5 $Pal.TextStrong -Bold)); [void]$sp.Children.Add((New-TB $q[2] 12 $Pal.TextDim -Margin '0,1,0,0'))
+        [void]$dp.Children.Add($sp)
+        [void]$UI.BellList.Children.Add($dp)
+    }
+}
+
+$PtBr = [Globalization.CultureInfo]::GetCultureInfo('pt-BR')
+function Format-Num { param($Value) return ([double]$Value).ToString('0.#', $PtBr) }
+function Format-When { param([datetime]$When) if ($When.Date -eq (Get-Date).Date) { return $When.ToString('HH:mm') } else { return $When.ToString('dd/MM') } }
+
+function Update-Activities {
+    param($Items)
+    $pn = $DashUi.ActList; $pn.Children.Clear()
+    $list = @($Items | Where-Object { $_ })
+    if ($list.Count -eq 0) { [void]$pn.Children.Add((New-TB 'Nenhuma atividade registrada ainda.' 12.5 $Pal.TextDim -Margin '0,0,0,10')); return }
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        $a = $list[$i]
+        $lv = switch ($a.Kind) { 'sess' { 'Warn' } 'opt' { 'Ok' } default { 'Info' } }
+        $icn = switch ($a.Kind) { 'sess' { 'users' } 'opt' { 'shield' } default { 'file' } }
+        $g = New-Object System.Windows.Controls.Grid
+        foreach ($w in '38', '*', 'Auto') { [void]$g.ColumnDefinitions.Add((New-ColDef $w)) }
+        if ($i -lt $list.Count - 1) {
+            $vl = New-Object System.Windows.Controls.Border
+            $vl.Width = 1; $vl.Background = Get-Brush $Pal.Border; $vl.HorizontalAlignment = 'Left'; $vl.Margin = '13,30,0,0'
+            [void]$g.Children.Add($vl)
+        }
+        $ci = New-Object System.Windows.Controls.Border
+        $ci.Width = 27; $ci.Height = 27; $ci.CornerRadius = '14'; $ci.BorderThickness = '1'; $ci.HorizontalAlignment = 'Left'; $ci.VerticalAlignment = 'Top'
+        $ci.Background = Get-Brush $Pal["${lv}Soft"]; $ci.BorderBrush = Get-Brush $Pal[$lv]; $ci.Child = New-Icon $icn 13 $Pal[$lv]
+        [void]$g.Children.Add($ci)
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $sp.Margin = '0,0,6,14'
+        [void]$sp.Children.Add((New-TB $a.Title 12.5 $Pal.TextStrong -Bold)); [void]$sp.Children.Add((New-TB $a.Detail 11.5 $Pal.TextDim -Margin '0,1,0,0'))
+        [System.Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+        $wh = New-TB (Format-When $a.When) 11.5 $Pal.TextDim -Margin '0,1,0,0'
+        [System.Windows.Controls.Grid]::SetColumn($wh, 2); [void]$g.Children.Add($wh)
+        [void]$pn.Children.Add($g)
+    }
 }
 
 function Update-Dashboard {
     $d = $script:Dash
     if (-not $d) { return }
-    if ($d.Error) { $script:DashInfo.Text = "Falha na coleta: $($d.Error)"; return }
-    $UI.TxtStatusLeft.Text = "$BrandName  -  WTS Suite $LocalVersion   |   $($d.Host)  -  $($d.OS)  -  $($d.Domain)  -  $($d.Cores) vCPU, $($d.RamTotal) GB RAM   |   operador: $env:USERDOMAIN\$env:USERNAME"
+    if ($d.Error) { if ($DashUi.Ready) { $DashUi.MachineInfo.Text = "Falha na coleta: $($d.Error)"; foreach ($k in 'nota', 'crit', 'alert', 'sess') { if ($DashUi["kpi_$k"].Sub.Text -eq 'coletando...') { Set-Kpi $k '--' 'coleta falhou' 'info' } } }; return }
     $UI.TxtHostChip.Text = "$($d.Host)"
-    $UI.TxtHostChip.ToolTip = "$($d.OS)`n$($d.Domain)`n$($d.Cores) vCPU, $($d.RamTotal) GB RAM"
-    Set-Card 'cpu' "$($d.CPU)%" "$($d.Cores) vCPU" $(if ($d.CPU -gt 85) { 'crit' } elseif ($d.CPU -gt 65) { 'warn' } else { 'ok' })
-    Set-Card 'ram' "$($d.RamPct)%" "$($d.RamFree) GB livres de $($d.RamTotal) GB" $(if ($d.RamPct -gt 90) { 'crit' } elseif ($d.RamPct -gt 80) { 'warn' } else { 'ok' })
-    Set-Card 'commit' $(if ($null -ne $d.Commit) { "$($d.Commit)%" } else { 'n/d' }) 'acima de 90% os programas comecam a falhar' $(if ($null -eq $d.Commit) { 'neutral' } elseif ($d.Commit -gt 90) { 'crit' } elseif ($d.Commit -gt 80) { 'warn' } else { 'ok' })
-    Set-Card 'disk' "$($d.DiskFree) GB" ("{0}% livre de {1} GB  |  latencia {2}" -f $d.DiskPct, $d.DiskSize, $(if ($null -ne $d.DiskLat) { "$($d.DiskLat) ms" } else { 'n/d' })) $(if ($d.DiskPct -lt 10) { 'crit' } elseif ($d.DiskPct -lt 15 -or $d.DiskLat -gt 20) { 'warn' } else { 'ok' })
-    Set-Card 'sess' "$($d.SessAct)" "ativas  |  $($d.SessDisc) desconectadas" $(if ($d.SessDisc -gt 10) { 'warn' } else { 'neutral' })
-    Set-Card 'reboot' $(if ($d.Pending) { 'SIM' } else { 'Nao' }) $(if ($d.Pending) { $d.Pending } else { 'nenhuma pendencia' }) $(if ($d.Pending) { 'warn' } else { 'ok' })
-    Set-Card 'uptime' "$($d.UptimeDays) d" 'desde o ultimo boot' $(if ($d.UptimeDays -gt 35) { 'warn' } else { 'neutral' })
-    if ($null -ne $d.Nota) { Set-Card 'nota' "$($d.Nota)" "$($d.Faixa) em $($d.NotaData)" $(if ($d.Nota -ge 75) { 'ok' } elseif ($d.Nota -ge 55) { 'warn' } else { 'crit' }) }
-    else { Set-Card 'nota' '--' 'rode o diagnostico completo' 'neutral' }
-    Set-Card 'alert' $(if ($d.AlertOn) { 'Ligados' } else { 'Desligados' }) $(if ($d.AlertTask) { "tarefa: $($d.AlertTask)" } else { 'sem tarefa (Configuracoes)' }) $(if ($d.AlertOn -and $d.AlertTask) { 'ok' } else { 'neutral' })
-    Set-Card 'plat' $d.Platform $(if ($d.WinThor -gt 0) { "WinThor: $($d.WinThor) processo(s)" } else { '' }) 'neutral'
-    $lines = @("Ultima otimizacao aplicada: $($d.LastOpt)", "Agendamento: $(if ($d.Schedule) { $d.Schedule } else { 'nenhum' })")
-    if ($d.Pending) { $lines += "Ha reboot pendente ($($d.Pending)). Programe fora do expediente." }
-    if ($d.SessDisc -gt 0) { $lines += "$($d.SessDisc) sessao(oes) desconectada(s) ocupando memoria. Veja a pagina Sessoes." }
-    if ($d.UptimeDays -gt 35) { $lines += "Servidor ligado ha $($d.UptimeDays) dias." }
-    $script:DashInfo.Text = $lines -join "`n"
-    $script:DashFetched = Get-Date
+    $UI.TxtHostSub.Text = $(if ($d.Client) { "$($d.Client)" } else { "$($d.Platform)" })
+    $UI.HostCard.ToolTip = "$($d.OS)`n$($d.Domain)`n$($d.Cores) vCPU, $($d.RamTotal) GB RAM`nOperador: $env:USERDOMAIN\$env:USERNAME`nLogs e backups: $LogRoot"
+    Set-NavBadge 'sess' ([int]$d.SessAct + [int]$d.SessDisc)
+    Update-Notices
+    if (-not $DashUi.Ready) { return }
+    # Nota do ultimo diagnostico
+    if ($null -ne $d.Nota) {
+        $lv = if ($d.Nota -ge 75) { 'ok' } elseif ($d.Nota -ge 55) { 'warn' } else { 'crit' }
+        $fx = switch ("$($d.Faixa)") { 'Atencao' { 'Atenção' } 'Critico' { 'Crítico' } default { "$($d.Faixa)" } }
+        $DashUi.HealthPill.Content = New-Pill $fx $lv
+        $DashUi.HealthWhen.Text = "Último diagnóstico $($d.NotaData)"
+        $old = $null
+        if ($script:Hist) { $old = @($script:Hist.Notas | Where-Object { $_ -and [int]$_[1] -ne [int]$d.Nota }) | Select-Object -Last 1 -Property @{ n = 'W'; e = { $_[0] } }, @{ n = 'V'; e = { $_[1] } } }
+        Set-Kpi 'nota' "$($d.Nota)" $(if ($old) { "era $([int]$old.V) em $($old.W.ToString('dd/MM'))" } else { 'de 0 a 100' }) $lv
+        $nc = [int]$d.Criticos; $na = [int]$d.Alertas
+        Set-Kpi 'crit' "$nc" $(if ($nc) { 'pedem ação imediata' } else { 'nada urgente' }) $(if ($nc) { 'crit' } else { 'ok' })
+        Set-Kpi 'alert' "$na" $(if ($na) { 'pedem atenção' } else { 'nenhum alerta' }) $(if ($na) { 'warn' } else { 'ok' })
+    } else {
+        $DashUi.HealthPill.Content = $null; $DashUi.HealthWhen.Text = 'Ainda sem diagnóstico'
+        Set-Kpi 'nota' '--' 'rode o diagnóstico' 'info'; Set-Kpi 'crit' '--' 'sem diagnóstico' 'info'; Set-Kpi 'alert' '--' 'sem diagnóstico' 'info'
+    }
+    Set-Kpi 'sess' "$($d.SessAct)" "ativas · $($d.SessDisc) $(if ($d.SessDisc -eq 1) { 'desconectada' } else { 'desconectadas' })" $(if ($d.SessDisc -gt 10) { 'warn' } else { 'info' })
+    Set-Meter 'cpu' $d.CPU 65 85
+    Set-Meter 'ram' $d.RamPct 80 90
+    Set-Meter 'commit' $d.Commit 80 90
+    Set-Meter 'disk' $(if ($null -ne $d.DiskPct) { 100 - $d.DiskPct } else { $null }) 85 90
+    $upt = [Math]::Floor([double]$d.UptimeDays)
+    $DashUi.MachineInfo.Text = "Ligado há $(if ($upt -eq 1) { '1 dia' } else { "$upt dias" }) · $($d.Cores) vCPU · $(Format-Num $d.RamTotal) GB`nDisco: $(Format-Num $d.DiskFree) GB livres$(if ($null -ne $d.DiskLat) { " · latência $(Format-Num $d.DiskLat) ms" })"
+
+    $pn = $DashUi.SitList; $pn.Children.Clear()
+    [void]$pn.Children.Add((New-ListRow 'Reinício' $(if ($d.Pending) { $d.Pending } else { '' }) $(if ($d.Pending) { 'Pendente' } else { 'Em dia' }) $false $(if ($d.Pending) { $Pal.Warn } else { $Pal.Ok })))
+    [void]$pn.Children.Add((New-ListRow 'Alertas automáticos' $(if ($d.AlertOn -and -not $d.AlertTask) { 'falta criar a tarefa em Configurações' } else { '' }) $(if ($d.AlertOn) { 'Ligados' } else { 'Desligados' }) $true $(if ($d.AlertOn -and $d.AlertTask) { $Pal.Ok } else { $Pal.TextDim })))
+    [void]$pn.Children.Add((New-ListRow 'Plataforma' $(if ($d.WinThor -gt 0) { "WinThor: $($d.WinThor) processos" } else { '' }) $d.Platform $true))
+    [void]$pn.Children.Add((New-ListRow 'Última otimização' '' ("$($d.LastOpt)" -split ' ')[0] $true))
+    [void]$pn.Children.Add((New-ListRow 'Agendamento' $d.Schedule $(if ($d.Schedule) { '' } else { 'Nenhum' }) $true))
+
+    Update-Activities $d.Acts
+    $pn = $DashUi.UserList; $pn.Children.Clear()
+    $first = $true
+    foreach ($u in @($d.Users | Where-Object { $_ })) {
+        $mem = if ($u.MB -ge 1024) { "$(Format-Num ($u.MB / 1024)) GB" } else { "$($u.MB) MB" }
+        [void]$pn.Children.Add((New-ListRow $u.User "$(if ($u.Disc) { 'Desconectada' } else { 'Ativa' }) · $($u.Procs) processos" $mem (-not $first)))
+        $first = $false
+    }
+    if ($first) { [void]$pn.Children.Add((New-TB 'Nenhuma sessão de usuário aberta.' 12.5 $Pal.TextDim -Margin '14,12,14,12')) }
 }
 
 # ---------- SESSOES ----------
@@ -1144,7 +2092,7 @@ function Get-CpuPctMap {
         try {
             $t = $p.TotalProcessorTime.TotalSeconds
             $new[$p.Id] = $t
-            if ($script:PrevCpu.ContainsKey($p.Id)) { $res[$p.Id] = [Math]::Max(0, ($t - $script:PrevCpu[$p.Id]) / $el / $cores * 100) }
+            if ($script:PrevCpu.ContainsKey($p.Id)) { $res[$p.Id] = [Math]::Max([double]0, ($t - $script:PrevCpu[$p.Id]) / $el / $cores * 100) }
         } catch { }
     }
     $script:PrevCpu = $new; $script:PrevCpuTime = $now
@@ -1176,28 +2124,28 @@ function Refresh-Sessions {
         $sorted = @($rows | Sort-Object 'PrivadaMB' -Descending)
     } elseif ($view -eq 1) {
         foreach ($p in ($procs | Sort-Object PrivateMemorySize64 -Descending | Select-Object -First 60)) {
-            $u = if ($map.ContainsKey([int]$p.SessionId)) { $map[[int]$p.SessionId].User } elseif ($p.SessionId -eq 0) { '(servicos)' } else { "(sessao $($p.SessionId))" }
+            $u = if ($map.ContainsKey([int]$p.SessionId)) { $map[[int]$p.SessionId].User } elseif ($p.SessionId -eq 0) { '(servicos)' } else { "(sessão $($p.SessionId))" }
             [void]$rows.Add([pscustomobject]@{
                 Processo = $p.ProcessName; PID = $p.Id; Sessao = $p.SessionId; Usuario = $u
                 'CPUpct' = $(if ($cpu.ContainsKey($p.Id)) { [Math]::Round($cpu[$p.Id], 1) } else { 0 })
                 'PrivadaMB' = [Math]::Round($p.PrivateMemorySize64 / 1MB); 'RamMB' = [Math]::Round($p.WorkingSet64 / 1MB)
                 Handles = $p.HandleCount; Threads = $p.Threads.Count
-                Alerta = $(if ($p.PrivateMemorySize64 -gt 1500MB -or $p.HandleCount -gt 50000 -or $p.Threads.Count -gt 500) { 'possivel vazamento' } else { '' })
+                Alerta = $(if ($p.PrivateMemorySize64 -gt 1500MB -or $p.HandleCount -gt 50000 -or $p.Threads.Count -gt 500) { 'possível vazamento' } else { '' })
             })
         }
         $sorted = @($rows)
     } else {
         foreach ($p in ($procs | Where-Object { $_.ProcessName -eq 'rdpclip' } | Sort-Object HandleCount -Descending)) {
-            $u = if ($map.ContainsKey([int]$p.SessionId)) { $map[[int]$p.SessionId].User } else { "(sessao $($p.SessionId))" }
+            $u = if ($map.ContainsKey([int]$p.SessionId)) { $map[[int]$p.SessionId].User } else { "(sessão $($p.SessionId))" }
             [void]$rows.Add([pscustomobject]@{
                 Usuario = $u; Sessao = $p.SessionId; PID = $p.Id; Handles = $p.HandleCount; 'RamMB' = [Math]::Round($p.WorkingSet64 / 1MB, 1)
-                Situacao = $(if ($p.HandleCount -gt 5000) { 'CRITICO: clipboard deve estar travado' } elseif ($p.HandleCount -gt 2000) { 'alto' } else { 'normal' })
+                Situacao = $(if ($p.HandleCount -gt 5000) { 'CRÍTICO: clipboard deve estar travado' } elseif ($p.HandleCount -gt 2000) { 'alto' } else { 'normal' })
             })
         }
         $sorted = @($rows)
     }
     $script:SessGrid.ItemsSource = $sorted
-    $script:SessStatus.Text = ("{0} sessao(oes) | atualizado {1}" -f $map.Count, (Get-Date -Format 'HH:mm:ss'))
+    $script:SessStatus.Text = ("{0} sessão(ões) | atualizado {1}" -f $map.Count, (Get-Date -Format 'HH:mm:ss'))
 }
 
 function Get-SelectedRow {
@@ -1211,20 +2159,20 @@ function Test-SessionTarget {
     # Bloqueia a propria sessao e a sessao 0, e confere que o ID ainda e do mesmo usuario (o Windows reaproveita IDs)
     param($Row, [string]$Verb)
     $sid = [int]$Row.Sessao
-    if ($sid -lt 1) { Show-Msg "Sessao $sid e de servicos do Windows. $Verb bloqueado." 'Warning'; return $false }
-    if ($sid -eq $script:MySessionId) { Show-Msg "A sessao $sid e a SUA. $Verb derrubaria a sua propria conexao. Bloqueado." 'Warning'; return $false }
+    if ($sid -lt 1) { Show-Msg "Sessão $sid é de serviços do Windows. $Verb bloqueado." 'Warning'; return $false }
+    if ($sid -eq $script:MySessionId) { Show-Msg "A sessão $sid é a SUA. $Verb derrubaria a sua própria conexão. Bloqueado." 'Warning'; return $false }
     $now = Get-SessionMapGui
-    if (-not $now.ContainsKey($sid) -or $now[$sid].User -ne $Row.Usuario) { Show-Msg "A sessao $sid mudou (usuario saiu ou o ID foi reaproveitado). Atualize a lista." 'Warning'; Refresh-Sessions; return $false }
+    if (-not $now.ContainsKey($sid) -or $now[$sid].User -ne $Row.Usuario) { Show-Msg "A sessão $sid mudou (usuário saiu ou o ID foi reaproveitado). Atualize a lista." 'Warning'; Refresh-Sessions; return $false }
     return $true
 }
 
 function Build-PageSessions {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Sessoes e processos' 'Consumo por usuario em tempo real. Mensagem, desconexao, logoff e encerrar processo sempre pedem confirmacao.'
+    $s = New-Section 'Sessões e processos' 'Consumo por usuário em tempo real. Mensagem, desconexão, logoff e encerrar processo sempre pedem confirmação.'
     $row = New-Row
     $script:SessView = New-Object System.Windows.Controls.ComboBox
     $script:SessView.Width = 260; $script:SessView.Margin = '0,0,12,8'
-    foreach ($v in 'Usuarios conectados (por sessao)', 'Processos (memoria privada, top 60)', 'rdpclip por usuario (clipboard)') { [void]$script:SessView.Items.Add($v) }
+    foreach ($v in 'Usuários conectados (por sessão)', 'Processos (memória privada, top 60)', 'rdpclip por usuário (clipboard)') { [void]$script:SessView.Items.Add($v) }
     $script:SessView.SelectedIndex = 0
     $script:SessView.Add_SelectionChanged({ Refresh-Sessions })
     [void]$row.Children.Add($script:SessView)
@@ -1232,14 +2180,14 @@ function Build-PageSessions {
     $script:SessAuto.Margin = '0,6,16,8'
     [void]$row.Children.Add($script:SessAuto)
     [void]$row.Children.Add((New-PlainButton 'Atualizar agora' { Refresh-Sessions }))
-    $bMgr = New-PlainButton 'Gerenciador de sessoes...' {
+    $bMgr = New-PlainButton 'Gerenciador de sessões...' {
         $p = Join-Path $PSScriptRoot 'WTS_Sessoes.ps1'
-        if (-not (Test-Path -LiteralPath $p)) { Show-Msg "WTS_Sessoes.ps1 nao encontrado em $PSScriptRoot." 'Warning'; return }
+        if (-not (Test-Path -LiteralPath $p)) { Show-Msg "WTS_Sessoes.ps1 não encontrado em $PSScriptRoot." 'Warning'; return }
         Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$p`"")
-        Write-GuiAction 'Gerenciador de sessoes aberto'
+        Write-GuiAction 'Gerenciador de sessões aberto'
     }
     $bMgr.Margin = '12,0,0,8'
-    $bMgr.ToolTip = 'Janela separada: varias sessoes de uma vez, logoff de desconectadas ha mais de N min, reset, processos por sessao. Sua sessao e as de sistema ficam protegidas.'
+    $bMgr.ToolTip = 'Janela separada: várias sessões de uma vez, logoff de desconectadas há mais de N min, reset, processos por sessão. Sua sessão e as de sistema ficam protegidas.'
     [void]$row.Children.Add($bMgr)
     [void]$s.Panel.Children.Add($row)
     $script:SessGrid = New-Grid 420
@@ -1250,44 +2198,44 @@ function Build-PageSessions {
     $act = New-Row
     [void]$act.Children.Add((New-PlainButton 'Enviar mensagem' {
         $r = Get-SelectedRow; if (-not $r) { return }
-        $txt = [Microsoft.VisualBasic.Interaction]::InputBox("Mensagem para $($r.Usuario) (sessao $($r.Sessao)):", 'Enviar mensagem', 'Por favor, salve seu trabalho.')
+        $txt = [Microsoft.VisualBasic.Interaction]::InputBox("Mensagem para $($r.Usuario) (sessão $($r.Sessao)):", 'Enviar mensagem', 'Por favor, salve seu trabalho.')
         if (-not $txt) { return }
         & msg.exe $r.Sessao /TIME:300 $txt 2>&1 | Out-Null
-        Write-GuiAction "Mensagem enviada para $($r.Usuario) (sessao $($r.Sessao)): $txt"
+        Write-GuiAction "Mensagem enviada para $($r.Usuario) (sessão $($r.Sessao)): $txt"
     }))
     [void]$act.Children.Add((New-PlainButton 'Mensagem para todos' {
-        $txt = [Microsoft.VisualBasic.Interaction]::InputBox('Mensagem para TODOS os usuarios conectados:', 'Mensagem para todos', 'Aviso: manutencao programada hoje as 22h. Salve seu trabalho.')
+        $txt = [Microsoft.VisualBasic.Interaction]::InputBox('Mensagem para TODOS os usuários conectados:', 'Mensagem para todos', 'Aviso: manutenção programada hoje às 22h. Salve seu trabalho.')
         if (-not $txt) { return }
-        if (-not (Ask-YesNo "Enviar para todos os usuarios?`n`n$txt")) { return }
+        if (-not (Ask-YesNo "Enviar para todos os usuários?`n`n$txt")) { return }
         & msg.exe * /TIME:300 $txt 2>&1 | Out-Null
         Write-GuiAction "Mensagem enviada para todos: $txt"
     }))
     [void]$act.Children.Add((New-PlainButton 'Desconectar' {
         $r = Get-SelectedRow; if (-not $r) { return }
         if (-not $r.Usuario -or -not (Test-SessionTarget $r 'Desconectar')) { return }
-        if (-not (Ask-YesNo "Desconectar $($r.Usuario) (sessao $($r.Sessao))?`n`nA sessao continua aberta no servidor (programas seguem rodando). O usuario reconecta normalmente.")) { return }
+        if (-not (Ask-YesNo "Desconectar $($r.Usuario) (sessão $($r.Sessao))?`n`nA sessão continua aberta no servidor (programas seguem rodando). O usuário reconecta normalmente.")) { return }
         & tsdiscon.exe $r.Sessao 2>&1 | Out-Null
-        Write-GuiAction "Sessao $($r.Sessao) de $($r.Usuario) desconectada" 'Yellow'
+        Write-GuiAction "Sessão $($r.Sessao) de $($r.Usuario) desconectada" 'Yellow'
         Refresh-Sessions
     }))
     [void]$act.Children.Add((New-PlainButton 'Fazer logoff' {
         $r = Get-SelectedRow; if (-not $r) { return }
         if (-not (Test-SessionTarget $r 'Logoff')) { return }
-        if (-not (Ask-Typed 'LOGOFF' "Fazer LOGOFF de $($r.Usuario) (sessao $($r.Sessao))?`nTudo que nao foi salvo nos programas dele sera PERDIDO.")) { Write-GuiAction 'Logoff cancelado' 'DarkGray'; return }
+        if (-not (Ask-Typed 'LOGOFF' "Fazer LOGOFF de $($r.Usuario) (sessão $($r.Sessao))?`nTudo que não foi salvo nos programas dele será PERDIDO.")) { Write-GuiAction 'Logoff cancelado' 'DarkGray'; return }
         if (-not (Test-SessionTarget $r 'Logoff')) { return }
         & logoff.exe $r.Sessao 2>&1 | Out-Null
-        Write-GuiAction "LOGOFF da sessao $($r.Sessao) de $($r.Usuario)" 'Yellow'
+        Write-GuiAction "LOGOFF da sessão $($r.Sessao) de $($r.Usuario)" 'Yellow'
         Refresh-Sessions
     } 'Danger'))
     [void]$act.Children.Add((New-PlainButton 'Encerrar processo' {
         $r = Get-SelectedRow; if (-not $r) { return }
         if (-not $r.PID) { Show-Msg 'Escolha a visao "Processos" ou "rdpclip" e selecione um processo.' 'Warning'; return }
         $p = Get-Process -Id $r.PID -ErrorAction SilentlyContinue
-        if (-not $p) { Show-Msg 'O processo ja nao existe.'; return }
+        if (-not $p) { Show-Msg 'O processo já não existe.'; return }
         $critical = @('csrss', 'winlogon', 'lsass', 'services', 'smss', 'wininit', 'svchost', 'explorer', 'spoolsv', 'dwm', 'LogonUI', 'System', 'Idle', 'rdpinit', 'rdpshell',
                       'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'RuntimeBroker', 'Registry', 'MemCompression')
-        if ($critical -contains $p.ProcessName -or $p.ProcessName -like 'TSplus*' -or ($p.SessionId -eq $script:MySessionId -and $p.Id -eq $PID)) { Show-Msg "$($p.ProcessName) e processo do sistema ou da sessao. Encerrar derruba a sessao ou o servidor. Bloqueado." 'Error'; return }
-        $eff = if ($p.ProcessName -eq 'rdpclip') { 'O clipboard deste usuario para ate ele reconectar. A sessao NAO cai.' } else { 'O usuario perde o que nao salvou neste programa.' }
+        if ($critical -contains $p.ProcessName -or $p.ProcessName -like 'TSplus*' -or ($p.SessionId -eq $script:MySessionId -and $p.Id -eq $PID)) { Show-Msg "$($p.ProcessName) é processo do sistema ou da sessão. Encerrar derruba a sessão ou o servidor. Bloqueado." 'Error'; return }
+        $eff = if ($p.ProcessName -eq 'rdpclip') { 'O clipboard deste usuário para até ele reconectar. A sessão NÃO cai.' } else { 'O usuário perde o que não salvou neste programa.' }
         if (-not (Ask-Typed 'ENCERRAR' "Encerrar $($p.ProcessName) (PID $($p.Id)) de $($r.Usuario)?`n$eff")) { return }
         try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; Write-GuiAction "Processo $($p.ProcessName) PID $($p.Id) de $($r.Usuario) encerrado" 'Yellow' } catch { Show-Msg $_.Exception.Message 'Error' }
         Refresh-Sessions
@@ -1300,26 +2248,26 @@ function Build-PageSessions {
 # ---------- OTIMIZACAO ----------
 $OptFlags = @(
     @('Cfg_PowerPlan', 'Plano de energia Alto desempenho', 'imediato'),
-    @('Cfg_DisableHibernation', 'Desligar hibernacao (libera hiberfil.sys)', 'imediato'),
+    @('Cfg_DisableHibernation', 'Desligar hibernação (libera hiberfil.sys)', 'imediato'),
     @('Cfg_Services', 'Parar e desativar telemetria, Mapas, Xbox, SysMain', 'imediato'),
-    @('Cfg_UserServiceTemplates', 'Servicos por usuario (OneSync, PimIndex, Messaging)', 'proximo logon'),
+    @('Cfg_UserServiceTemplates', 'Serviços por usuário (OneSync, PimIndex, Messaging)', 'próximo logon'),
     @('Cfg_ScheduledTasks', 'Tarefas de telemetria e Compatibility Appraiser', 'imediato'),
-    @('Cfg_MachinePolicies', 'Politicas: telemetria, busca sem web, sem sugestoes', 'imediato / logon'),
-    @('Cfg_BrowserPolicies', 'Edge/Chrome sem Startup Boost e sem 2o plano', 'proxima abertura'),
-    @('Cfg_RdpTcpOnly', 'RDP so por TCP (SelectTransport=1): evita tela preta por UDP', 'novas conexoes; ninguem cai'),
+    @('Cfg_MachinePolicies', 'Políticas: telemetria, busca sem web, sem sugestões', 'imediato / logon'),
+    @('Cfg_BrowserPolicies', 'Edge/Chrome sem Startup Boost e sem 2o plano', 'próxima abertura'),
+    @('Cfg_RdpTcpOnly', 'RDP só por TCP (SelectTransport=1): evita tela preta por UDP', 'novas conexões; ninguém cai'),
     @('Cfg_CpuScheduling', 'Prioridade de CPU para programas (0x26)', 'imediato'),
     @('Cfg_FairShare', 'Garantir Fair Share do RDS', 'reboot'),
-    @('Cfg_NtfsLastAccess', 'NTFS: desligar "ultimo acesso"', 'reboot'),
-    @('Cfg_NtfsMemoryUsage', 'NTFS: MemoryUsage=2 (so RAM >= 16 GB)', 'reboot'),
+    @('Cfg_NtfsLastAccess', 'NTFS: desligar "último acesso"', 'reboot'),
+    @('Cfg_NtfsMemoryUsage', 'NTFS: MemoryUsage=2 (só RAM >= 16 GB)', 'reboot'),
     @('Cfg_Ntfs8dot3', 'NTFS: desligar nomes 8.3 (cuidado: apps legados)', 'novos arquivos'),
     @('Cfg_DefaultUserProfile', 'Perfil Default: efeitos visuais leves', 'novos perfis'),
     @('Cfg_DefaultUserNoBgApps', 'Perfil Default: apps UWP sem 2o plano (pode afetar novo Teams)', 'novos perfis'),
-    @('Cfg_TempCleanup', 'Limpar TEMP antigo (so perfis deslogados)', 'imediato'),
+    @('Cfg_TempCleanup', 'Limpar TEMP antigo (só perfis deslogados)', 'imediato'),
     @('Cfg_RepairV7', 'Desfazer ajustes ruins do V7 (autotuning, SearchApp, Defender)', 'imediato'),
     @('Cfg_RepairV7Rss', 'Reativar RSS (fazer com o servidor vazio)', 'reboot'),
     @('Cfg_RepairV7NetBIOS', 'Restaurar NetBIOS/LLMNR', 'imediato'),
-    @('Cfg_PrintIsolationPolicy', 'Politica: permitir isolamento de drivers de impressao', 'reinicio do Spooler'),
-    @('Cfg_PrintIsolateType3', 'Drivers de impressora ANTIGOS (Tipo 3) em modo Isolado', 'reinicio do Spooler ou reboot'),
+    @('Cfg_PrintIsolationPolicy', 'Política: permitir isolamento de drivers de impressão', 'reinício do Spooler'),
+    @('Cfg_PrintIsolateType3', 'Drivers de impressora ANTIGOS (Tipo 3) em modo Isolado', 'reinício do Spooler ou reboot'),
     @('Cfg_Pagefile', 'Pagefile fixo (tamanho calculado pela RAM)', 'reboot')
 )
 $script:OptChecks = @{}
@@ -1343,11 +2291,11 @@ function Get-ProfileValues {
         $h.Cfg_RepairV7Rss = ($users -eq 0)
     }
     $h.Desc = switch ($Name) {
-        'Leve'   { "LEVE: so ajustes imediatos e reversiveis. TEMP > 14 dias. Ideal para testar em producao." }
-        'Padrao' { "PADRAO (recomendado): Leve + servicos por usuario, prioridade de CPU, NTFS, perfil Default, TEMP > 7 dias." }
-        'Maximo' { "MAXIMO: Padrao + pagefile fixo de $($h.PagefileSizeGB) GB, drivers de impressora Tipo 3 isolados, UWP sem 2o plano, TEMP > 3 dias." + $(if ($h.Cfg_RepairV7Rss) { ' Reativa RSS (servidor vazio).' } else { ' RSS fica de fora porque ha usuarios conectados.' }) }
+        'Leve'   { "LEVE: só ajustes imediatos e reversíveis. TEMP > 14 dias. Ideal para testar em produção." }
+        'Padrao' { "PADRÃO (recomendado): Leve + serviços por usuário, prioridade de CPU, NTFS, perfil Default, TEMP > 7 dias." }
+        'Maximo' { "MÁXIMO: Padrão + pagefile fixo de $($h.PagefileSizeGB) GB, drivers de impressora Tipo 3 isolados, UWP sem 2o plano, TEMP > 3 dias." + $(if ($h.Cfg_RepairV7Rss) { ' Reativa RSS (servidor vazio).' } else { ' RSS fica de fora porque há usuários conectados.' }) }
     }
-    $h.Desc += "  (Calculado para $ram GB de RAM e $users sessao(oes).)"
+    $h.Desc += "  (Calculado para $ram GB de RAM e $users sessão(ões).)"
     return $h
 }
 
@@ -1373,11 +2321,11 @@ function Get-OptVars {
 
 function Build-PageOptimize {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Perfil de otimizacao' 'Escolha um perfil: os ajustes sao marcados abaixo com valores calculados pela RAM e pelo numero de usuarios. Voce pode desmarcar o que quiser. Sempre rode Simular primeiro.'
+    $s = New-Section 'Perfil de otimização' 'Escolha um perfil: os ajustes são marcados abaixo com valores calculados pela RAM e pelo número de usuários. Você pode desmarcar o que quiser. Sempre rode Simular primeiro.'
     $row = New-Row
     foreach ($p in 'Leve', 'Padrao', 'Maximo') {
         $rb = New-Object System.Windows.Controls.RadioButton
-        $rb.Content = $(if ($p -eq 'Padrao') { 'Padrao (recomendado)' } elseif ($p -eq 'Maximo') { 'Maximo' } else { 'Leve' })
+        $rb.Content = $(if ($p -eq 'Padrao') { 'Padrão (recomendado)' } elseif ($p -eq 'Maximo') { 'Máximo' } else { 'Leve' })
         $rb.GroupName = 'perfil'; $rb.Tag = $p; $rb.FontSize = 14
         if ($p -eq 'Padrao') { $rb.IsChecked = $true }
         $rb.Add_Checked({ param($sd, $e) Apply-ProfileToUi ([string]$sd.Tag) })
@@ -1388,7 +2336,7 @@ function Build-PageOptimize {
     [void]$s.Panel.Children.Add($script:OptDesc)
     [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Ajustes' 'Entre parenteses: quando o ajuste passa a valer. Nada aqui reinicia servidor, rede, TermService ou Spooler.'
+    $s2 = New-Section 'Ajustes' 'Entre parênteses: quando o ajuste passa a valer. Nada aqui reinicia servidor, rede, TermService ou Spooler.'
     $grid = New-Object System.Windows.Controls.Primitives.UniformGrid
     $grid.Columns = 2
     foreach ($f in $OptFlags) {
@@ -1403,24 +2351,24 @@ function Build-PageOptimize {
     # Instaladores deixados na pasta da suite (virt-viewer*.msi e virtio-win-guest-tools*.exe)
     $script:InstChecks = @{}
     $inst = @(Get-ChildItem -LiteralPath $PSScriptRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'virt-viewer*.msi' -or $_.Name -like 'virtio-win-guest-tools*.exe' } | Sort-Object Name)
-    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suite' 13 $Pal.TextStrong -Bold -Margin '0,10,0,2'))
+    [void]$s2.Panel.Children.Add((New-TB 'Instaladores encontrados na pasta da suíte' 13 $Pal.TextStrong -Bold -Margin '0,10,0,2'))
     if ($inst.Count -eq 0) {
-        [void]$s2.Panel.Children.Add((New-Hint "Nenhum. Para oferecer a instalacao, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." '0,0,0,8'))
+        [void]$s2.Panel.Children.Add((New-Hint "Nenhum. Para oferecer a instalação, deixe virt-viewer*.msi e/ou virtio-win-guest-tools*.exe em $PSScriptRoot." '0,0,0,8'))
     } else {
         foreach ($f in $inst) {
-            $txt = if ($f.Extension -eq '.msi') { "Instalar $($f.Name)  (imediato; nao derruba sessoes)" } else { "Instalar $($f.Name)  (drivers VirtIO: a placa de rede reinicia e o RDP CAI por segundos; so instala SEM usuarios conectados; reboot recomendado depois)" }
-            $c = New-Check $txt $false 'A suite confere antes se ja esta instalado (e, no VirtIO, se e VM KVM e se nao ha sessoes). Se nao puder, so avisa no relatorio.'
+            $txt = if ($f.Extension -eq '.msi') { "Instalar $($f.Name)  (imediato; não derruba sessões)" } else { "Instalar $($f.Name)  (drivers VirtIO: a placa de rede reinicia e o RDP CAI por segundos; só instala SEM usuários conectados; reboot recomendado depois)" }
+            $c = New-Check $txt $false 'A suíte confere antes se já está instalado (e, no VirtIO, se é VM KVM e se não há sessões). Se não puder, só avisa no relatório.'
             $script:InstChecks[$f.Name] = $c
             [void]$s2.Panel.Children.Add($c)
         }
-        [void]$s2.Panel.Children.Add((New-Hint 'Os marcados sao instalados ao final do Aplicar. No Simular, aparecem como "Oferecer".' '0,0,0,8'))
+        [void]$s2.Panel.Children.Add((New-Hint 'Os marcados são instalados ao final do Aplicar. No Simular, aparecem como "Oferecer".' '0,0,0,8'))
     }
     $row2 = New-Row
-    [void]$row2.Children.Add((New-ActionButton 'Simular (nao altera nada)' 'opt_sim' 'Act'))
-    [void]$row2.Children.Add((New-ActionButton 'Aplicar otimizacao' 'opt_apply' 'Primary'))
+    [void]$row2.Children.Add((New-ActionButton 'Simular (não altera nada)' 'opt_sim' 'Act'))
+    [void]$row2.Children.Add((New-ActionButton 'Aplicar otimização' 'opt_apply' 'Primary'))
     [void]$s2.Panel.Children.Add($row2)
-    [void]$s2.Panel.Children.Add((New-Hint 'Isolamento dos drivers Tipo 3: o mesmo que Gerenciamento de Impressao > Drivers > Definir isolamento > Isolado. A suite nao reinicia o Spooler; para valer na hora, use Reparos > Reiniciar o Spooler (confirmacao digitada).' '0,0,0,4'))
-    [void]$s2.Panel.Children.Add((New-Hint 'Ao aplicar: backup de tudo em C:\Logs\WTS_Backup (desfaz em Ferramentas > Rollback) e medicao antes x depois no relatorio.' '0,0,0,6'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Isolamento dos drivers Tipo 3: o mesmo que Gerenciamento de Impressão > Drivers > Definir isolamento > Isolado. A suíte não reinicia o Spooler; para valer na hora, use Reparos > Reiniciar o Spooler (confirmação digitada).' '0,0,0,4'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Ao aplicar: backup de tudo em C:\Logs\WTS_Backup (desfaz em Ferramentas > Rollback) e medição antes x depois no relatório.' '0,0,0,6'))
     [void]$root.Children.Add($s2.Border)
     return $root
 }
@@ -1428,12 +2376,12 @@ function Build-PageOptimize {
 # ---------- HEAP / TSPLUS ----------
 function Build-PageHeap {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Desktop heap e SessionViewSize' 'Para janelas que nao abrem, menus em branco ou "memoria insuficiente" com RAM sobrando (comum em ERPs com muitas janelas). Vale apos o REBOOT. Detecta TSplus automaticamente; sem TSplus aplica so o heap.'
+    $s = New-Section 'Desktop heap e SessionViewSize' 'Para janelas que não abrem, menus em branco ou "memória insuficiente" com RAM sobrando (comum em ERPs com muitas janelas). Vale após o REBOOT. Detecta TSplus automaticamente; sem TSplus aplica só o heap.'
     $row = New-Row
     $script:HeapI = New-Field 'Heap interativo (KB, 0 = auto):' '0' 80
-    $script:HeapN = New-Field 'Heap nao interativo (KB, 0 = manter):' '0' 80
+    $script:HeapN = New-Field 'Heap não interativo (KB, 0 = manter):' '0' 80
     $script:HeapV = New-Field 'SessionViewSize (MB, 0 = auto):' '0' 70
-    $script:HeapU = New-Field 'Usuarios esperados (0 = atuais):' '0' 60
+    $script:HeapU = New-Field 'Usuários esperados (0 = atuais):' '0' 60
     foreach ($x in $script:HeapI, $script:HeapN, $script:HeapV, $script:HeapU) { [void]$row.Children.Add($x.Panel) }
     [void]$s.Panel.Children.Add($row)
     $script:HeapTs = New-Check 'TSplus: remover do config.ini as linhas antigas HighDensityMode/UseLightShell (com backup)' $false
@@ -1447,10 +2395,10 @@ function Build-PageHeap {
         if ($ram -ge 32 -and $u -ge 40) { $script:HeapI.Box.Text = '40960'; $script:HeapV.Box.Text = '160' }
         elseif ($ram -ge 8) { $script:HeapI.Box.Text = '30720'; $script:HeapV.Box.Text = '128' }
         else { $script:HeapI.Box.Text = '20480'; $script:HeapV.Box.Text = '104' }
-        $script:HeapRec.Text = "Recomendado para $ram GB e $u sessao(oes): interativo $($script:HeapI.Box.Text) KB, SessionViewSize $($script:HeapV.Box.Text) MB. O nao interativo fica como esta."
+        $script:HeapRec.Text = "Recomendado para $ram GB e $u sessão(ões): interativo $($script:HeapI.Box.Text) KB, SessionViewSize $($script:HeapV.Box.Text) MB. O não interativo fica como está."
     }))
     [void]$row2.Children.Add((New-ActionButton 'Simular' 'heap_sim'))
-    [void]$row2.Children.Add((New-ActionButton 'Aplicar (vale apos reboot)' 'heap_apply' 'Primary'))
+    [void]$row2.Children.Add((New-ActionButton 'Aplicar (vale após reboot)' 'heap_apply' 'Primary'))
     [void]$s.Panel.Children.Add($row2)
     [void]$root.Children.Add($s.Border)
     return $root
@@ -1468,35 +2416,35 @@ function Get-HeapVars {
 # ---------- REPAROS ----------
 function Build-PageRepair {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Verificacoes (somente leitura)' 'Rodam em prioridade baixa e nao alteram nada.'
+    $s = New-Section 'Verificações (somente leitura)' 'Rodam em prioridade baixa e não alteram nada.'
     $r = New-Row
-    [void]$r.Children.Add((New-ActionButton 'Saude rapida' 'rep_quick'))
+    [void]$r.Children.Add((New-ActionButton 'Saúde rápida' 'rep_quick'))
     [void]$r.Children.Add((New-ActionButton 'DISM CheckHealth + ScanHealth' 'rep_dismcheck'))
     [void]$r.Children.Add((New-ActionButton 'CHKDSK somente leitura' 'rep_chkro'))
     [void]$r.Children.Add((New-ActionButton 'SFC /verifyonly' 'rep_sfcverify'))
     [void]$s.Panel.Children.Add($r); [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Reparos do sistema' 'Pesados em CPU/disco, mas nao derrubam sessoes. Melhor fora do horario de pico.'
+    $s2 = New-Section 'Reparos do sistema' 'Pesados em CPU/disco, mas não derrubam sessões. Melhor fora do horário de pico.'
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'DISM RestoreHealth' 'rep_dismrestore'))
     [void]$r2.Children.Add((New-ActionButton 'SFC /scannow' 'rep_sfc'))
-    [void]$r2.Children.Add((New-ActionButton 'DISM + SFC (sequencia recomendada)' 'rep_seq' 'Primary'))
+    [void]$r2.Children.Add((New-ActionButton 'DISM + SFC (sequência recomendada)' 'rep_seq' 'Primary'))
     [void]$r2.Children.Add((New-ActionButton 'Limpeza do WinSxS' 'rep_winsxs'))
     [void]$s2.Panel.Children.Add($r2); [void]$root.Children.Add($s2.Border)
 
-    $s3 = New-Section 'Servicos e componentes' 'WMI: diagnostico, salvage se o repositorio estiver inconsistente e reconstrucao de contadores. Reset do repositorio e reinicio do WMI ficam so no modo console.'
+    $s3 = New-Section 'Serviços e componentes' 'WMI: diagnóstico, salvage se o repositório estiver inconsistente e reconstrução de contadores. Reset do repositório e reinício do WMI ficam só no modo console.'
     $r3 = New-Row
     [void]$r3.Children.Add((New-ActionButton 'WMI: diagnosticar e reparar' 'rep_wmi'))
     [void]$r3.Children.Add((New-ActionButton 'Reparar Windows Update' 'rep_wu'))
-    $script:RepCatroot = New-Check 'tambem limpar catroot2 (para o CryptSvc por segundos)' $false
+    $script:RepCatroot = New-Check 'também limpar catroot2 (para o CryptSvc por segundos)' $false
     $script:RepCatroot.Margin = '0,8,16,8'
     [void]$r3.Children.Add($script:RepCatroot)
     [void]$s3.Panel.Children.Add($r3)
     $r4 = New-Row
-    [void]$r4.Children.Add((New-ActionButton 'Remover trabalhos de impressao travados' 'rep_printq'))
+    [void]$r4.Children.Add((New-ActionButton 'Remover trabalhos de impressão travados' 'rep_printq'))
     [void]$s3.Panel.Children.Add($r4); [void]$root.Children.Add($s3.Border)
 
-    $sS = New-Section 'StorSvc (Servico de Armazenamento) com RAM/CPU alta' 'Sintoma: "Host de Servico: Sistema Local (Restrito a Rede) > Servico de Armazenamento" com GBs de RAM e varios nucleos; Restart-Service trava em STOP_PENDING. O reparo isola o StorSvc em processo proprio, volta o inicio para Manual (nunca desabilita) e encerra o processo travado; o Windows religa sozinho. Se o processo for compartilhado (ex.: UmRdpService, redirecionamento RDP), esses servicos param por segundos e sao religados.'
+    $sS = New-Section 'StorSvc (Serviço de Armazenamento) com RAM/CPU alta' 'Sintoma: "Host de Serviço: Sistema Local (Restrito à Rede) > Serviço de Armazenamento" com GBs de RAM e vários núcleos; Restart-Service trava em STOP_PENDING. O reparo isola o StorSvc em processo próprio, volta o início para Manual (nunca desabilita) e encerra o processo travado; o Windows religa sozinho. Se o processo for compartilhado (ex.: UmRdpService, redirecionamento RDP), esses serviços param por segundos e são religados.'
     $rS = New-Row
     [void]$rS.Children.Add((New-ActionButton 'Diagnosticar StorSvc' 'stor_diag'))
     [void]$rS.Children.Add((New-ActionButton 'Reparar StorSvc' 'stor_fix' 'Danger'))
@@ -1507,16 +2455,16 @@ function Build-PageRepair {
     [void]$rS2.Children.Add((New-ActionButton 'Instalar vigia (a cada 5 min)' 'stor_watch'))
     [void]$rS2.Children.Add((New-ActionButton 'Remover vigia' 'stor_unwatch'))
     [void]$sS.Panel.Children.Add($rS2)
-    [void]$sS.Panel.Children.Add((New-Hint 'O vigia roda como SYSTEM a partir de C:\ProgramData\WTS_Suite (pasta protegida) e so encerra o StorSvc se ele estiver em processo proprio. Log: C:\Logs\Vigia-StorSvc.log.' '0,0,0,6'))
+    [void]$sS.Panel.Children.Add((New-Hint 'O vigia roda como SYSTEM a partir de C:\ProgramData\WTS_Suite (pasta protegida) e só encerra o StorSvc se ele estiver em processo próprio. Log: C:\Logs\Vigia-StorSvc.log.' '0,0,0,6'))
     [void]$root.Children.Add($sS.Border)
 
-    $s4 = New-Section 'Acoes de alto impacto' 'Pedem confirmacao digitada.'
+    $s4 = New-Section 'Ações de alto impacto' 'Pedem confirmação digitada.'
     $r5 = New-Row
     [void]$r5.Children.Add((New-ActionButton 'Reiniciar o Spooler' 'rep_spooler' 'Danger'))
     $script:RepSpoolClean = New-Check 'apagar arquivos da fila com mais de 4 h' $false
     $script:RepSpoolClean.Margin = '0,8,16,8'
     [void]$r5.Children.Add($script:RepSpoolClean)
-    [void]$r5.Children.Add((New-ActionButton 'Agendar CHKDSK no proximo boot' 'rep_chkboot' 'Danger'))
+    [void]$r5.Children.Add((New-ActionButton 'Agendar CHKDSK no próximo boot' 'rep_chkboot' 'Danger'))
     [void]$s4.Panel.Children.Add($r5); [void]$root.Children.Add($s4.Border)
     return $root
 }
@@ -1524,29 +2472,29 @@ function Build-PageRepair {
 # ---------- DOMINIO ----------
 function Build-PageDomain {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Dominio, canal seguro e hora' 'Diagnostico completo: DC, canal seguro, portas 53/88/389/445, diferenca de hora, DNS de cada placa e MTU.'
+    $s = New-Section 'Domínio, canal seguro e hora' 'Diagnóstico completo: DC, canal seguro, portas 53/88/389/445, diferença de hora, DNS de cada placa e MTU.'
     $r = New-Row
-    [void]$r.Children.Add((New-ActionButton 'Diagnosticar dominio' 'dom_diag' 'Primary'))
+    [void]$r.Children.Add((New-ActionButton 'Diagnosticar domínio' 'dom_diag' 'Primary'))
     [void]$r.Children.Add((New-ActionButton 'Reparar canal seguro' 'dom_sc'))
     [void]$r.Children.Add((New-ActionButton 'Resetar senha da conta de computador' 'dom_pwd'))
     [void]$r.Children.Add((New-ActionButton 'Ressincronizar hora' 'dom_time'))
     [void]$r.Children.Add((New-ActionButton 'Limpar cache DNS' 'dom_flush'))
     [void]$s.Panel.Children.Add($r); [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'DNS da placa de rede' 'Troca apenas os servidores DNS da placa escolhida. Nao reinicia a placa nem o servico. Com backup (desfaz pelo Rollback).'
+    $s2 = New-Section 'DNS da placa de rede' 'Troca apenas os servidores DNS da placa escolhida. Não reinicia a placa nem o serviço. Com backup (desfaz pelo Rollback).'
     $r2 = New-Row
     $script:DnsIf = New-Object System.Windows.Controls.ComboBox
     $script:DnsIf.Width = 380; $script:DnsIf.Margin = '0,0,12,8'
     [void]$r2.Children.Add($script:DnsIf)
     [void]$r2.Children.Add((New-PlainButton 'Recarregar placas' { Load-DnsInterfaces }))
     [void]$s2.Panel.Children.Add($r2)
-    $script:DnsIps = New-Field 'Novos DNS (IPs dos DCs, separados por virgula):' '' 260
+    $script:DnsIps = New-Field 'Novos DNS (IPs dos DCs, separados por vírgula):' '' 260
     [void]$s2.Panel.Children.Add($script:DnsIps.Panel)
     $r3 = New-Row
     [void]$r3.Children.Add((New-ActionButton 'Aplicar DNS' 'dom_dns' 'Primary'))
     [void]$s2.Panel.Children.Add($r3)
     [void]$root.Children.Add($s2.Border)
-    [void]$root.Children.Add((New-Hint 'Re-ingressar no dominio exige reboot e nao esta aqui de proposito. Se canal seguro + senha nao resolverem, faca em janela de manutencao.' '0,0,0,6'))
+    [void]$root.Children.Add((New-Hint 'Re-ingressar no domínio exige reboot e não está aqui de propósito. Se canal seguro + senha não resolverem, faça em janela de manutenção.' '0,0,0,6'))
     return $root
 }
 
@@ -1568,29 +2516,29 @@ function Load-DnsInterfaces {
 # ---------- DIAGNOSTICOS ----------
 function Build-PageDiag {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Diagnostico completo do servidor' 'Hardware, sessoes, RDS/TSplus, reboot pendente, configuracao, eventos, AD, impressao, Oracle e Windows Update. Compara com a ultima otimizacao.'
+    $s = New-Section 'Diagnóstico completo do servidor' 'Hardware, sessões, RDS/TSplus, reboot pendente, configuração, eventos, AD, impressão, Oracle e Windows Update. Compara com a última otimização.'
     $r = New-Row
     $script:DiagWU = New-Check 'incluir Windows Update (pode levar minutos)' $true
     $script:DiagWU.Margin = '0,8,16,8'
-    $script:DiagDS = New-Check 'incluir DiskSpd (pesado; so sem usuarios)' $false
+    $script:DiagDS = New-Check 'incluir DiskSpd (pesado; só sem usuários)' $false
     $script:DiagDS.Margin = '0,8,16,8'
-    [void]$r.Children.Add((New-ActionButton 'Rodar diagnostico completo' 'diag_full' 'Primary'))
+    [void]$r.Children.Add((New-ActionButton 'Rodar diagnóstico completo' 'diag_full' 'Primary'))
     [void]$r.Children.Add($script:DiagWU); [void]$r.Children.Add($script:DiagDS)
     [void]$s.Panel.Children.Add($r); [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Problemas especificos' ''
+    $s2 = New-Section 'Problemas específicos' ''
     $r2 = New-Row
-    [void]$r2.Children.Add((New-ActionButton 'Logon lento ou travando' 'diag_logon' 'Act' 'Tempo de GPO por usuario, perfis temporarios, NTUSER grandes, AppReadiness, DC/DNS + zip para analise'))
+    [void]$r2.Children.Add((New-ActionButton 'Logon lento ou travando' 'diag_logon' 'Act' 'Tempo de GPO por usuário, perfis temporários, NTUSER grandes, AppReadiness, DC/DNS + zip para análise'))
     [void]$r2.Children.Add((New-ActionButton 'Telas azuis e travamentos' 'diag_crash' 'Act' 'BugChecks, desligamentos inesperados, WHEA, dumps, drivers e dispositivos com erro'))
-    [void]$r2.Children.Add((New-ActionButton 'Oracle e WinThor' 'diag_oracle' 'Act' 'Oracle Client 32/64 bits x WinThor, tnsnames, sqlnet, DNS, porta e latencia ate o banco, modulos travados'))
-    [void]$r2.Children.Add((New-ActionButton 'E seguro reiniciar?' 'boot_risk'))
+    [void]$r2.Children.Add((New-ActionButton 'Oracle e WinThor' 'diag_oracle' 'Act' 'Oracle Client 32/64 bits x WinThor, tnsnames, sqlnet, DNS, porta e latência até o banco, módulos travados'))
+    [void]$r2.Children.Add((New-ActionButton 'É seguro reiniciar?' 'boot_risk'))
     [void]$s2.Panel.Children.Add($r2); [void]$root.Children.Add($s2.Border)
 
-    $s3 = New-Section 'RDP: clipboard e redirecionamentos' 'Mostra o que esta bloqueado (clipboard, unidades, impressoras, portas) e quem esta sem rdpclip. Liberar vale na proxima conexao; ninguem cai.'
+    $s3 = New-Section 'RDP: clipboard e redirecionamentos' 'Mostra o que está bloqueado (clipboard, unidades, impressoras, portas) e quem está sem rdpclip. Liberar vale na próxima conexão; ninguém cai.'
     $r3 = New-Row
     [void]$r3.Children.Add((New-ActionButton 'Diagnosticar' 'rdp_diag'))
     [void]$r3.Children.Add((New-ActionButton 'Liberar redirecionamentos bloqueados' 'rdp_fix' 'Primary'))
-    $script:RdpIdle = New-Check 'remover tambem limites de ociosidade/desconexao da politica local' $false
+    $script:RdpIdle = New-Check 'remover também limites de ociosidade/desconexão da política local' $false
     $script:RdpIdle.Margin = '0,8,16,8'
     [void]$r3.Children.Add($script:RdpIdle)
     [void]$s3.Panel.Children.Add($r3); [void]$root.Children.Add($s3.Border)
@@ -1600,9 +2548,9 @@ function Build-PageDiag {
 # ---------- PERFIS DE USUARIO ----------
 function Build-PageProfiles {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Perfis de usuario antigos e temporarios' 'Lista perfis sem uso ha X dias, temporarios, de contas excluidas ou com a pasta faltando. Perfis carregados, de usuarios conectados, do Administrador (-500) e o seu nunca aparecem, e tudo e conferido de novo antes de excluir. A exclusao e permanente (pasta + registro).'
+    $s = New-Section 'Perfis de usuário antigos e temporários' 'Lista perfis sem uso há X dias, temporários, de contas excluídas ou com a pasta faltando. Perfis carregados, de usuários conectados, do Administrador (-500) e o seu nunca aparecem, e tudo é conferido de novo antes de excluir. A exclusão é permanente (pasta + registro).'
     $r = New-Row
-    $script:ProfDays = New-Field 'Sem uso ha mais de (dias):' '90' 60
+    $script:ProfDays = New-Field 'Sem uso há mais de (dias):' '90' 60
     [void]$r.Children.Add($script:ProfDays.Panel)
     $script:ProfSize = New-Check 'calcular tamanho (mais lento)' $true
     $script:ProfSize.Margin = '0,6,16,8'
@@ -1611,7 +2559,7 @@ function Build-PageProfiles {
     [void]$s.Panel.Children.Add($r)
     $script:ProfGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:ProfGrid)
-    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para varias) e clique em Excluir.' 11 $Pal.TextDim -Margin '0,0,0,8'
+    $script:ProfInfo = New-TB 'Selecione as linhas (Ctrl/Shift para várias) e clique em Excluir.' 11 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:ProfInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Excluir selecionados' 'prof_delete' 'Danger'))
@@ -1625,8 +2573,8 @@ function Get-ScheduleStatusText {
     $t = Get-ScheduledTask -TaskName 'WTS Suite - Diagnostico e limpeza' -TaskPath '\WTS Suite\' -ErrorAction SilentlyContinue
     if (-not $t) { return 'nenhum' }
     $i = Get-ScheduledTaskInfo -InputObject $t -ErrorAction SilentlyContinue
-    $res = if ($i.LastTaskResult -eq 0) { 'ok' } elseif ($i.LastTaskResult -eq 267011) { 'ainda nao rodou' } else { "codigo $($i.LastTaskResult)" }
-    return ("{0}; ultima: {1} ({2}); proxima: {3}" -f $t.State, $i.LastRunTime, $res, $i.NextRunTime)
+    $res = if ($i.LastTaskResult -eq 0) { 'ok' } elseif ($i.LastTaskResult -eq 267011) { 'ainda não rodou' } else { "código $($i.LastTaskResult)" }
+    return ("{0}; última: {1} ({2}); próxima: {3}" -f $t.State, $i.LastRunTime, $res, $i.NextRunTime)
 }
 
 function Load-Backups {
@@ -1635,7 +2583,7 @@ function Load-Backups {
         $n = 0
         try { $n = @(ConvertFrom-Json (Get-Content -LiteralPath $f.FullName -Raw)).Count } catch { }
         $item = New-Object System.Windows.Controls.ListBoxItem
-        $item.Content = ("{0}    {1} alteracao(oes)    {2}" -f $f.LastWriteTime.ToString('dd/MM/yyyy HH:mm'), $n, $f.Name)
+        $item.Content = ("{0}    {1} alteração(ões)    {2}" -f $f.LastWriteTime.ToString('dd/MM/yyyy HH:mm'), $n, $f.Name)
         $item.Tag = $f.FullName
         $item.Foreground = Get-Brush $Pal.Text
         [void]$script:BkList.Items.Add($item)
@@ -1644,13 +2592,13 @@ function Load-Backups {
 
 function Build-PageTools {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Agendamento (madrugada)' 'Cria uma tarefa como SYSTEM que limpa TEMP antigo e roda o diagnostico com relatorio em C:\Logs. Nao reinicia nada. A suite e copiada para C:\ProgramData\WTS_Suite. Apaga logs da suite com mais de 60 dias (backups ficam).'
+    $s = New-Section 'Agendamento (madrugada)' 'Cria uma tarefa como SYSTEM que limpa TEMP antigo e roda o diagnóstico com relatório em C:\Logs. Não reinicia nada. A suíte é copiada para C:\ProgramData\WTS_Suite. Apaga logs da suíte com mais de 60 dias (backups ficam).'
     $r = New-Row
-    $script:SchTime = New-Field 'Horario (HH:mm):' '03:00' 60
+    $script:SchTime = New-Field 'Horário (HH:mm):' '03:00' 72
     [void]$r.Children.Add($script:SchTime.Panel)
     $script:SchFreq = New-Object System.Windows.Controls.ComboBox
     $script:SchFreq.Width = 170; $script:SchFreq.Margin = '0,0,16,8'
-    [void]$script:SchFreq.Items.Add('Diario'); [void]$script:SchFreq.Items.Add('Semanal (domingo)'); $script:SchFreq.SelectedIndex = 0
+    [void]$script:SchFreq.Items.Add('Diário'); [void]$script:SchFreq.Items.Add('Semanal (domingo)'); $script:SchFreq.SelectedIndex = 0
     [void]$r.Children.Add($script:SchFreq)
     $script:SchWU = New-Check 'incluir Windows Update' $false
     $script:SchWU.Margin = '0,6,16,8'
@@ -1665,9 +2613,9 @@ function Build-PageTools {
     [void]$s.Panel.Children.Add($script:SchStatus)
     [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Pacote para suporte' 'Gera um zip com logs, relatorios, backups (JSON), antes x depois, systeminfo, servicos, programas, hotfixes, rede e eventos. Revise antes de enviar: contem nomes do servidor e de usuarios. Nao inclui hives nem senhas.'
+    $s2 = New-Section 'Pacote para suporte' 'Gera um zip com logs, relatórios, backups (JSON), antes x depois, systeminfo, serviços, programas, hotfixes, rede e eventos. Revise antes de enviar: contêm nomes do servidor e de usuários. Não inclui hives nem senhas.'
     $r3 = New-Row
-    $script:SupDays = New-Field 'Arquivos dos ultimos (dias):' '7' 50
+    $script:SupDays = New-Field 'Arquivos dos últimos (dias):' '7' 50
     [void]$r3.Children.Add($script:SupDays.Panel)
     [void]$r3.Children.Add((New-ActionButton 'Gerar pacote' 'support' 'Primary'))
     [void]$r3.Children.Add((New-PlainButton 'Mostrar o zip na pasta' {
@@ -1676,7 +2624,7 @@ function Build-PageTools {
     [void]$s2.Panel.Children.Add($r3)
     [void]$root.Children.Add($s2.Border)
 
-    $s3 = New-Section 'Rollback' 'Cada otimizacao, troca de DNS ou liberacao de RDP gera um backup. Desfazer volta exatamente aos valores anteriores (NTFS, heap e Fair Share voltam a valer apos reboot).'
+    $s3 = New-Section 'Rollback' 'Cada otimização, troca de DNS ou liberação de RDP gera um backup. Desfazer volta exatamente aos valores anteriores (NTFS, heap e Fair Share voltam a valer após reboot).'
     $script:BkList = New-Object System.Windows.Controls.ListBox
     $script:BkList.MaxHeight = 200; $script:BkList.Background = Get-Brush $Pal.Bg; $script:BkList.BorderBrush = Get-Brush $Pal.Border; $script:BkList.Margin = '0,0,0,10'
     [void]$s3.Panel.Children.Add($script:BkList)
@@ -1686,7 +2634,7 @@ function Build-PageTools {
     [void]$s3.Panel.Children.Add($r4)
     [void]$root.Children.Add($s3.Border)
 
-    $s4 = New-Section 'Modo console' 'O menu classico continua disponivel (inclui reset do repositorio WMI e reinicio do servico WMI, que exigem confirmacao digitada no console).'
+    $s4 = New-Section 'Modo console' 'O menu clássico continua disponível (inclui reset do repositório WMI e reinício do serviço WMI, que exigem confirmação digitada no console).'
     $r5 = New-Row
     [void]$r5.Children.Add((New-PlainButton 'Abrir modo console' { Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$LibPath`"") }))
     [void]$s4.Panel.Children.Add($r5)
@@ -1720,7 +2668,7 @@ function Read-HistoryGui {
 function New-TrendChart {
     # Uma serie por grafico (sem legenda); linha de limite tracejada; passar o mouse mostra o valor
     param($Rows, [string]$Field, [string]$Title, [string]$Unit = '', $Threshold = $null, [string]$ThresholdLabel = '', [double]$FixedMax = 0)
-    $pts = @($Rows | Where-Object { $null -ne $_[$Field] })
+    $pts = @($Rows | Where-Object { $_ -and $null -ne $_[$Field] })
     $b = New-Object System.Windows.Controls.Border
     $b.Background = Get-Brush $Pal.Surface; $b.BorderBrush = Get-Brush $Pal.Border; $b.BorderThickness = '1'
     $b.CornerRadius = '8'; $b.Padding = '12,10'; $b.Margin = '0,0,12,12'
@@ -1734,31 +2682,31 @@ function New-TrendChart {
     [void]$sp.Children.Add($head)
     $hover = New-TB ' ' 11 $Pal.TextDim -Margin '0,2,0,2'
     [void]$sp.Children.Add($hover)
-    $W = 330; $H = 130; $L = 34; $T = 6; $B = 18
+    $W = 330; $H = 130; $L = 34; $T = 6; $padB = 18   # nao usar B: o PowerShell nao diferencia de b (o bloco)
     $cv = New-Object System.Windows.Controls.Canvas
     $cv.Width = $W; $cv.Height = $H; $cv.Background = [System.Windows.Media.Brushes]::Transparent; $cv.ClipToBounds = $true
     [void]$sp.Children.Add($cv)
-    if ($pts.Count -lt 2) { $hover.Text = 'Sem dados suficientes ainda. Rode o diagnostico ou crie a tarefa de alertas.'; return $b }
+    if ($pts.Count -lt 2) { $hover.Text = 'Sem dados suficientes ainda. Rode o diagnóstico ou crie a tarefa de alertas.'; return $b }
     # Reduz para no maximo 300 pontos
     if ($pts.Count -gt 300) { $k = [Math]::Ceiling($pts.Count / 300); $pts = @(for ($i = 0; $i -lt $pts.Count; $i++) { if ($i % $k -eq 0 -or $i -eq $pts.Count - 1) { $pts[$i] } }) }
     $vals = @($pts | ForEach-Object { [double]$_[$Field] })
     $max = if ($FixedMax -gt 0) { $FixedMax } else { [Math]::Max(1, [Math]::Ceiling(($vals | Measure-Object -Maximum).Maximum * 1.15)) }
     if ($null -ne $Threshold -and $FixedMax -le 0) { $max = [Math]::Max($max, [Math]::Ceiling([double]$Threshold * 1.15)) }
-    $pw = $W - $L - 4; $ph = $H - $T - $B
-    $t0 = $pts[0].Data.Ticks; $span = [Math]::Max(1, $pts[-1].Data.Ticks - $t0)
+    $pw = $W - $L - 4; $ph = $H - $T - $padB
+    $t0 = $pts[0].Data.Ticks; $span = [Math]::Max([double]1, [double]($pts[-1].Data.Ticks - $t0))
     foreach ($f in 0, 0.5, 1) {
         $y = $T + $ph - $f * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.Raised; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.BorderSoft; $ln.StrokeThickness = 1
         [void]$cv.Children.Add($ln)
         $lb = New-TB ([string][Math]::Round($max * $f)) 10 $Pal.TextDim
         [System.Windows.Controls.Canvas]::SetLeft($lb, 0); [System.Windows.Controls.Canvas]::SetTop($lb, $y - 7)
         [void]$cv.Children.Add($lb)
     }
     if ($null -ne $Threshold) {
-        $y = $T + $ph - [Math]::Min(1, [double]$Threshold / $max) * $ph
+        $y = $T + $ph - [Math]::Min([double]1, [double]$Threshold / $max) * $ph
         $ln = New-Object System.Windows.Shapes.Line
-        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.Warn; $ln.StrokeThickness = 1
+        $ln.X1 = $L; $ln.X2 = $W - 4; $ln.Y1 = $y; $ln.Y2 = $y; $ln.Stroke = Get-Brush $Pal.WarnFill; $ln.StrokeThickness = 1.4
         $ln.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse('4 3')
         [void]$cv.Children.Add($ln)
         $lb = New-TB $ThresholdLabel 10 $Pal.TextDim
@@ -1771,7 +2719,7 @@ function New-TrendChart {
     $pc = New-Object System.Windows.Media.PointCollection
     for ($i = 0; $i -lt $pts.Count; $i++) {
         $x = $L + ($pts[$i].Data.Ticks - $t0) / $span * $pw
-        $y = $T + $ph - [Math]::Min(1, $vals[$i] / $max) * $ph
+        $y = $T + $ph - [Math]::Min([double]1, [double]($vals[$i] / $max)) * $ph
         $pc.Add((New-Object System.Windows.Point($x, $y))); $xs.Add($x)
     }
     $pl.Points = $pc
@@ -1800,20 +2748,20 @@ function New-TrendChart {
 
 function Refresh-Trends {
     $days = @(1, 7, 30, 90)[[Math]::Max(0, $script:TrendDays.SelectedIndex)]
-    $rows = Read-HistoryGui $days
+    $rows = @(Read-HistoryGui $days)
     $c = $script:CfgCache
     $a = if ($c) { $c.Alertas } else { $null }
     $thr = { param($n, $d) if ($a -and $null -ne $a.$n) { [double]$a.$n } else { $d } }
     $script:TrendGrid.Children.Clear()
     $cpuT = & $thr 'CpuMaxPct' 90; $ramT = & $thr 'RamMaxPct' 92; $comT = & $thr 'CommitMaxPct' 90; $dkT = & $thr 'DiscoLivreMinPct' 15; $latT = & $thr 'LatenciaDiscoMaxMs' 25
     [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'CPU' 'CPU' '%' $cpuT "limite $cpuT%" 100))
-    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'RAM' 'Memoria em uso' '%' $ramT "limite $ramT%" 100))
-    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'Commit' 'Commit (memoria virtual)' '%' $comT "limite $comT%" 100))
-    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'DiscoLivrePct' "Disco $env:SystemDrive livre" '%' $dkT "minimo $dkT%" 100))
-    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'LatenciaMs' 'Latencia de disco' ' ms' $latT "limite $latT ms"))
+    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'RAM' 'Memória em uso' '%' $ramT "limite $ramT%" 100))
+    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'Commit' 'Commit (memória virtual)' '%' $comT "limite $comT%" 100))
+    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'DiscoLivrePct' "Disco $env:SystemDrive livre" '%' $dkT "mínimo $dkT%" 100))
+    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'LatenciaMs' 'Latência de disco' ' ms' $latT "limite $latT ms"))
     $sMax = if ($a -and $a.SessoesMax -gt 0) { [double]$a.SessoesMax } else { $null }
-    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'Sessoes' 'Sessoes RDP' '' $sMax 'limite'))
-    $script:TrendInfo.Text = "{0} coleta(s) nos ultimos {1} dia(s). Coletas vem do diagnostico, da execucao agendada e da tarefa de alertas (a cada X min)." -f $rows.Count, $days
+    [void]$script:TrendGrid.Children.Add((New-TrendChart $rows 'Sessoes' 'Sessões RDP' '' $sMax 'limite'))
+    $script:TrendInfo.Text = "{0} coleta(s) nos últimos {1} dia(s). Coletas vêm do diagnóstico, da execução agendada e da tarefa de alertas (a cada X min)." -f $rows.Count, $days
 }
 
 function Update-ScoreView {
@@ -1823,14 +2771,14 @@ function Update-ScoreView {
             $n = Get-Content -LiteralPath $ScoreFile -Raw | ConvertFrom-Json
             $col = switch ($n.Faixa) { 'Excelente' { $Pal.Ok } 'Bom' { $Pal.Ok } 'Atencao' { $Pal.Warn } default { $Pal.Crit } }
             $script:ScoreBig.Text = "$($n.Nota)"; $script:ScoreBig.Foreground = Get-Brush $col
-            $script:ScoreTxt.Text = "$($n.Faixa)  |  calculada em $($n.Data)  |  $($n.Criticos) critico(s), $($n.Alertas) alerta(s)"
+            $script:ScoreTxt.Text = "$(switch ("$($n.Faixa)") { 'Atencao' { 'Atenção' } 'Critico' { 'Crítico' } default { "$($n.Faixa)" } })  |  calculada em $($n.Data)  |  $($n.Criticos) crítico(s), $($n.Alertas) alerta(s)"
         } catch { }
-    } else { $script:ScoreBig.Text = '--'; $script:ScoreTxt.Text = 'Ainda sem nota. Rode o diagnostico completo ou gere o relatorio para o cliente.' }
+    } else { $script:ScoreBig.Text = '--'; $script:ScoreTxt.Text = 'Ainda sem nota. Rode o diagnóstico completo ou gere o relatório para o cliente.' }
 }
 
 function Build-PageHealth {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Nota de saude (0 a 100)' 'Parte de 100 e desconta pontos por itens criticos e de atencao do diagnostico e por uso alto de recursos. O detalhe do calculo sai no relatorio.'
+    $s = New-Section 'Nota de saúde (0 a 100)' 'Parte de 100 e desconta pontos por itens críticos e de atenção do diagnóstico e por uso alto de recursos. O detalhe do cálculo sai no relatório.'
     $row = New-Row
     $script:ScoreBig = New-TB '--' 44 $Pal.TextStrong -Bold -Margin '0,0,22,0'
     [void]$row.Children.Add($script:ScoreBig)
@@ -1838,22 +2786,22 @@ function Build-PageHealth {
     [void]$row.Children.Add($script:ScoreTxt)
     [void]$s.Panel.Children.Add($row)
     $r2 = New-Row
-    [void]$r2.Children.Add((New-ActionButton 'Gerar relatorio para o cliente' 'client_report' 'Primary' 'Roda o diagnostico, calcula a nota e gera um HTML claro, com logo, pronto para imprimir em PDF'))
-    [void]$r2.Children.Add((New-ActionButton 'Recalcular (diagnostico completo)' 'diag_full'))
+    [void]$r2.Children.Add((New-ActionButton 'Gerar relatório para o cliente' 'client_report' 'Primary' 'Roda o diagnóstico, calcula a nota e gera um HTML claro, com logo, pronto para imprimir em PDF'))
+    [void]$r2.Children.Add((New-ActionButton 'Recalcular (diagnóstico completo)' 'diag_full'))
     [void]$s.Panel.Children.Add($r2)
-    [void]$s.Panel.Children.Add((New-Hint 'Logo, nome da empresa e do cliente: pagina Configuracoes. No relatorio, use o botao "Imprimir / salvar em PDF".' '0,0,0,6'))
+    [void]$s.Panel.Children.Add((New-Hint 'Logo, nome da empresa e do cliente: página Configurações. No relatório, use o botão "Imprimir / salvar em PDF".' '0,0,0,6'))
     [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Tendencia' 'Uma linha por indicador. Linha tracejada = limite dos alertas. Passe o mouse sobre o grafico para ver cada coleta.'
+    $s2 = New-Section 'Tendência' 'Uma linha por indicador. Linha tracejada = limite dos alertas. Passe o mouse sobre o gráfico para ver cada coleta.'
     $r3 = New-Row
     $script:TrendDays = New-Object System.Windows.Controls.ComboBox
     $script:TrendDays.Width = 150; $script:TrendDays.Margin = '0,0,12,8'
-    foreach ($d in 'Ultimas 24 horas', 'Ultimos 7 dias', 'Ultimos 30 dias', 'Ultimos 90 dias') { [void]$script:TrendDays.Items.Add($d) }
+    foreach ($d in 'Últimas 24 horas', 'Últimos 7 dias', 'Últimos 30 dias', 'Últimos 90 dias') { [void]$script:TrendDays.Items.Add($d) }
     $script:TrendDays.SelectedIndex = 2
     $script:TrendDays.Add_SelectionChanged({ Refresh-Trends })
     [void]$r3.Children.Add($script:TrendDays)
     [void]$r3.Children.Add((New-PlainButton 'Atualizar' { Refresh-Trends; Update-ScoreView }))
-    [void]$r3.Children.Add((New-PlainButton 'Abrir CSV' { if (Test-Path -LiteralPath $HistoryFile) { Start-Process explorer.exe "/select,`"$HistoryFile`"" } else { Show-Msg 'Ainda nao ha historico.' } }))
+    [void]$r3.Children.Add((New-PlainButton 'Abrir CSV' { if (Test-Path -LiteralPath $HistoryFile) { Start-Process explorer.exe "/select,`"$HistoryFile`"" } else { Show-Msg 'Ainda não há histórico.' } }))
     [void]$s2.Panel.Children.Add($r3)
     $script:TrendGrid = New-Object System.Windows.Controls.WrapPanel
     [void]$s2.Panel.Children.Add($script:TrendGrid)
@@ -1866,13 +2814,13 @@ function Build-PageHealth {
 # ---------- ANTIVIRUS ----------
 function Build-PageAv {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Exclusoes sugeridas para o antivirus' 'Detecta o antivirus e sugere exclusoes para FSLogix (lista oficial da Microsoft), WinThor, TSplus e fila de impressao, conforme o que existe neste servidor. Nada e aplicado sozinho: no Microsoft Defender, so as linhas que voce selecionar e confirmar; outros antivirus so aparecem no relatorio para configurar no console deles.'
+    $s = New-Section 'Exclusões sugeridas para o antivírus' 'Detecta o antivírus e sugere exclusões para FSLogix (lista oficial da Microsoft), WinThor, TSplus e fila de impressão, conforme o que existe neste servidor. Nada é aplicado sozinho: no Microsoft Defender, só as linhas que você selecionar e confirmar; outros antivírus só aparecem no relatório para configurar no console deles.'
     $r = New-Row
-    [void]$r.Children.Add((New-ActionButton 'Detectar antivirus e listar sugestoes' 'av_list' 'Primary'))
+    [void]$r.Children.Add((New-ActionButton 'Detectar antivírus e listar sugestões' 'av_list' 'Primary'))
     [void]$s.Panel.Children.Add($r)
     $script:AvGrid = New-Grid 360 -Multi
     [void]$s.Panel.Children.Add($script:AvGrid)
-    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True ja estao no Defender.' 11 $Pal.TextDim -Margin '0,0,0,8'
+    $script:AvInfo = New-TB 'Selecione as linhas (Ctrl/Shift) e clique em Aplicar. Linhas com JaExiste = True já estão no Defender.' 11 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s.Panel.Children.Add($script:AvInfo)
     $r2 = New-Row
     [void]$r2.Children.Add((New-ActionButton 'Aplicar selecionadas no Defender' 'av_apply' 'Danger'))
@@ -1915,14 +2863,14 @@ function Add-CfgCheck {
 function Build-PageConfig {
     $c = Load-ConfigGui
     $root = New-Object System.Windows.Controls.StackPanel
-    if (-not $c) { [void]$root.Children.Add((New-TB 'Nao foi possivel ler a configuracao. Veja o log.' 13 $Pal.Crit)); return $root }
-    [void]$root.Children.Add((New-Hint "Arquivo: $env:ProgramData\WTS_Suite\WTS_Suite.config.json (acesso so Administradores e SYSTEM). Nenhuma senha fica no arquivo nem no script." '0,0,0,10'))
+    if (-not $c) { [void]$root.Children.Add((New-TB 'Não foi possível ler a configuração. Veja o log.' 13 $Pal.Crit)); return $root }
+    [void]$root.Children.Add((New-Hint "Arquivo: $env:ProgramData\WTS_Suite\WTS_Suite.config.json (acesso só Administradores e SYSTEM). Nenhuma senha fica no arquivo nem no script." '0,0,0,10'))
 
-    $s = New-Section 'Empresa e relatorio para o cliente' 'Aparecem no cabecalho e no rodape do relatorio. Logo: PNG, JPG ou SVG ate 2 MB (fica embutido no HTML).'
+    $s = New-Section 'Empresa e relatório para o cliente' 'Aparecem no cabeçalho e no rodapé do relatório. Logo: PNG, JPG ou SVG até 2 MB (fica embutido no HTML).'
     $r = New-Row
     Add-CfgField $r 'Empresa.Nome' 'Sua empresa:' $c.Empresa.Nome 220
     Add-CfgField $r 'Empresa.Cliente' 'Cliente:' $c.Empresa.Cliente 220
-    Add-CfgField $r 'Empresa.Contato' 'Contato (rodape):' $c.Empresa.Contato 240
+    Add-CfgField $r 'Empresa.Contato' 'Contato (rodapé):' $c.Empresa.Contato 240
     [void]$s.Panel.Children.Add($r)
     $r2 = New-Row
     Add-CfgField $r2 'Empresa.Logo' 'Logo:' $c.Empresa.Logo 420
@@ -1935,11 +2883,11 @@ function Build-PageConfig {
     [void]$root.Children.Add($s.Border)
 
     $a = $c.Alertas
-    $s2 = New-Section 'Alertas' 'A tarefa de alertas roda como SYSTEM a cada X minutos: grava o historico e, com "Enviar alertas" ligado, avisa no Teams e/ou e-mail quando um limite e passado (repete so depois do intervalo de repeticao) e quando volta ao normal. Somente leitura: nao altera nada no servidor.'
+    $s2 = New-Section 'Alertas' 'A tarefa de alertas roda como SYSTEM a cada X minutos: grava o histórico e, com "Enviar alertas" ligado, avisa no Teams e/ou e-mail quando um limite é passado (repete só depois do intervalo de repetição) e quando volta ao normal. Somente leitura: não altera nada no servidor.'
     $r3 = New-Row
     Add-CfgCheck $r3 'Alertas.Ativo' 'Enviar alertas' $a.Ativo
     Add-CfgField $r3 'Alertas.IntervaloMin' 'Coletar a cada (min):' $a.IntervaloMin 50
-    Add-CfgField $r3 'Alertas.RepetirAposHoras' 'Repetir o mesmo alerta apos (h):' $a.RepetirAposHoras 50
+    Add-CfgField $r3 'Alertas.RepetirAposHoras' 'Repetir o mesmo alerta após (h):' $a.RepetirAposHoras 50
     [void]$s2.Panel.Children.Add($r3)
     $r4 = New-Row
     Add-CfgField $r4 'Alertas.CpuMaxPct' 'CPU max %:' $a.CpuMaxPct 50
@@ -1947,34 +2895,34 @@ function Build-PageConfig {
     Add-CfgField $r4 'Alertas.CommitMaxPct' 'Commit max %:' $a.CommitMaxPct 50
     Add-CfgField $r4 'Alertas.DiscoLivreMinPct' 'Disco livre min %:' $a.DiscoLivreMinPct 50
     Add-CfgField $r4 'Alertas.DiscoLivreMinGB' 'Disco livre min GB:' $a.DiscoLivreMinGB 50
-    Add-CfgField $r4 'Alertas.LatenciaDiscoMaxMs' 'Latencia max ms:' $a.LatenciaDiscoMaxMs 50
-    Add-CfgField $r4 'Alertas.SessoesMax' 'Sessoes max (0 = sem):' $a.SessoesMax 50
-    Add-CfgField $r4 'Alertas.ServicosCriticos' 'Servicos que nao podem parar:' (@($a.ServicosCriticos) -join ', ') 220
+    Add-CfgField $r4 'Alertas.LatenciaDiscoMaxMs' 'Latência max ms:' $a.LatenciaDiscoMaxMs 50
+    Add-CfgField $r4 'Alertas.SessoesMax' 'Sessões max (0 = sem):' $a.SessoesMax 50
+    Add-CfgField $r4 'Alertas.ServicosCriticos' 'Serviços que não podem parar:' (@($a.ServicosCriticos) -join ', ') 220
     [void]$s2.Panel.Children.Add($r4)
     $r5 = New-Row
     Add-CfgField $r5 'Alertas.Teams.WebhookUrl' 'Teams (URL do webhook do Workflows):' $a.Teams.WebhookUrl 520
     [void]$s2.Panel.Children.Add($r5)
     $r6 = New-Row
     Add-CfgField $r6 'Alertas.Email.Servidor' 'SMTP:' $a.Email.Servidor 180
-    Add-CfgField $r6 'Alertas.Email.Porta' 'Porta:' $a.Email.Porta 50
+    Add-CfgField $r6 'Alertas.Email.Porta' 'Porta:' $a.Email.Porta 64
     Add-CfgCheck $r6 'Alertas.Email.Ssl' 'SSL/TLS' $a.Email.Ssl
     Add-CfgCheck $r6 'Alertas.Email.UsarCredencial' 'Exige login' $a.Email.UsarCredencial
     [void]$s2.Panel.Children.Add($r6)
     $r7 = New-Row
     Add-CfgField $r7 'Alertas.Email.De' 'Remetente:' $a.Email.De 220
-    Add-CfgField $r7 'Alertas.Email.Para' 'Destinatarios (virgula):' (@($a.Email.Para) -join ', ') 320
+    Add-CfgField $r7 'Alertas.Email.Para' 'Destinatários (vírgula):' (@($a.Email.Para) -join ', ') 320
     [void]$s2.Panel.Children.Add($r7)
     $r8 = New-Row
-    [void]$r8.Children.Add((New-ActionButton 'Salvar credencial SMTP' 'cfg_smtp' 'Act' 'Pede usuario e senha e guarda criptografado (DPAPI desta maquina). A senha nunca vai para o arquivo de configuracao.'))
+    [void]$r8.Children.Add((New-ActionButton 'Salvar credencial SMTP' 'cfg_smtp' 'Act' 'Pede usuário e senha e guarda criptografado (DPAPI desta máquina). A senha nunca vai para o arquivo de configuração.'))
     [void]$r8.Children.Add((New-ActionButton 'Enviar alerta de teste' 'alert_test'))
     [void]$r8.Children.Add((New-ActionButton 'Criar/atualizar tarefa de alertas' 'alert_task' 'Primary'))
     [void]$r8.Children.Add((New-ActionButton 'Remover tarefa de alertas' 'alert_remove'))
     [void]$s2.Panel.Children.Add($r8)
-    [void]$s2.Panel.Children.Add((New-Hint 'Salve a configuracao antes de testar ou criar a tarefa. Teams: crie no canal um fluxo do Workflows "Enviar alertas de webhook para um canal" e cole a URL.' '0,0,0,6'))
+    [void]$s2.Panel.Children.Add((New-Hint 'Salve a configuração antes de testar ou criar a tarefa. Teams: crie no canal um fluxo do Workflows "Enviar alertas de webhook para um canal" e cole a URL.' '0,0,0,6'))
     [void]$root.Children.Add($s2.Border)
 
     $u = $c.Atualizacao
-    $s3 = New-Section 'Atualizacao da suite' "Versao instalada: $LocalVersion. A suite so busca na pasta configurada (ex.: \\servidor\TI\WTS_Suite) e sempre pede confirmacao antes de atualizar. Antes de copiar, confere a sintaxe e, se marcado, a assinatura digital. Os arquivos antigos vao para o backup (Rollback)."
+    $s3 = New-Section 'Atualização da suíte' "Versão instalada: $LocalVersion. A suíte só busca na pasta configurada (ex.: \\servidor\TI\WTS_Suite) e sempre pede confirmação antes de atualizar. Antes de copiar, confere a sintaxe e, se marcado, a assinatura digital. Os arquivos antigos vão para o backup (Rollback)."
     $r9 = New-Row
     Add-CfgField $r9 'Atualizacao.Origem' 'Pasta de origem:' $u.Origem 380
     Add-CfgCheck $r9 'Atualizacao.VerificarAoAbrir' 'Verificar ao abrir' $u.VerificarAoAbrir
@@ -1987,16 +2935,16 @@ function Build-PageConfig {
     [void]$root.Children.Add($s3.Border)
 
     $o = $c.Oracle
-    $s4 = New-Section 'Oracle e WinThor' 'Limites usados na checagem de latencia ate o banco. Aliases: deixe vazio para testar todos do tnsnames.ora (ate 15).'
+    $s4 = New-Section 'Oracle e WinThor' 'Limites usados na checagem de latência até o banco. Aliases: deixe vazio para testar todos do tnsnames.ora (até 15).'
     $r11 = New-Row
-    Add-CfgField $r11 'Oracle.Aliases' 'Aliases (virgula):' (@($o.Aliases) -join ', ') 240
+    Add-CfgField $r11 'Oracle.Aliases' 'Aliases (vírgula):' (@($o.Aliases) -join ', ') 240
     Add-CfgField $r11 'Oracle.LatenciaAlertaMs' 'Alerta a partir de (ms):' $o.LatenciaAlertaMs 50
-    Add-CfgField $r11 'Oracle.LatenciaCriticaMs' 'Critico a partir de (ms):' $o.LatenciaCriticaMs 50
+    Add-CfgField $r11 'Oracle.LatenciaCriticaMs' 'Crítico a partir de (ms):' $o.LatenciaCriticaMs 50
     [void]$s4.Panel.Children.Add($r11)
     [void]$root.Children.Add($s4.Border)
 
     $r12 = New-Row
-    [void]$r12.Children.Add((New-ActionButton 'Salvar configuracao' 'cfg_save' 'Primary'))
+    [void]$r12.Children.Add((New-ActionButton 'Salvar configuração' 'cfg_save' 'Primary'))
     [void]$r12.Children.Add((New-PlainButton 'Recarregar' { $Pages.Remove('cfg'); Show-Page 'cfg' }))
     [void]$root.Children.Add($r12)
     return $root
@@ -2007,15 +2955,15 @@ function Get-ConfigFromUi {
     $num = {
         param($k, [double]$min, [double]$max)
         $v = 0.0
-        if (-not [double]::TryParse(($f[$k].Text -replace ',', '.'), [Globalization.NumberStyles]::Float, $Inv, [ref]$v) -or $v -lt $min -or $v -gt $max) { throw "Valor invalido em '$k' (use de $min a $max)." }
+        if (-not [double]::TryParse(($f[$k].Text -replace ',', '.'), [Globalization.NumberStyles]::Float, $Inv, [ref]$v) -or $v -lt $min -or $v -gt $max) { throw "Valor inválido em '$k' (use de $min a $max)." }
         return $v
     }
     $list = { param($k) @($f[$k].Text -split '[,;]+' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     $to = & $list 'Alertas.Email.Para'
-    foreach ($m in $to) { if ($m -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw "E-mail invalido: $m" } }
-    if ($f['Alertas.Email.De'].Text -and $f['Alertas.Email.De'].Text -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw 'Remetente invalido.' }
+    foreach ($m in $to) { if ($m -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw "E-mail inválido: $m" } }
+    if ($f['Alertas.Email.De'].Text -and $f['Alertas.Email.De'].Text -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw 'Remetente inválido.' }
     $url = $f['Alertas.Teams.WebhookUrl'].Text.Trim()
-    if ($url -and $url -notmatch '^https://') { throw 'A URL do Teams precisa comecar com https://' }
+    if ($url -and $url -notmatch '^https://') { throw 'A URL do Teams precisa começar com https://' }
     return [ordered]@{
         Empresa = [ordered]@{ Nome = $f['Empresa.Nome'].Text.Trim(); Logo = $f['Empresa.Logo'].Text.Trim(); Contato = $f['Empresa.Contato'].Text.Trim(); Cliente = $f['Empresa.Cliente'].Text.Trim() }
         Alertas = [ordered]@{
@@ -2064,15 +3012,14 @@ function Start-UpdateCheck {
 $SmartLastFile = Join-Path $LogRoot 'WTS_Analise\UltimaAnalise.json'
 $script:SmartChecks = New-Object System.Collections.ArrayList
 $script:SmartData = $null
-$SmartSevColor = @{ Critico = $Pal.Crit; Alto = $Pal.Warn; Medio = $Pal.Info; Baixo = $Pal.TextFaint }
-$SmartRiskColor = @{ 'Seguro' = $Pal.Ok; 'Moderado' = $Pal.Warn; 'Janela de manutencao' = $Pal.Crit }
+$SmartRiskLevel = @{ 'Seguro' = 'ok'; 'Moderado' = 'warn'; 'Janela de manutencao' = 'crit' }
 
 function Build-PageSmart {
     $root = New-Object System.Windows.Controls.StackPanel
-    $s = New-Section 'Analise inteligente' 'Examina o servidor com tudo o que a suite sabe verificar, simula cada otimizacao e mostra o que esta errado, por que importa e como corrigir. A analise nao altera nada: so o que voce marcar e aplicado, com backup para desfazer.'
+    $s = New-Section 'Análise inteligente' 'Examina o servidor com tudo o que a suíte sabe verificar, simula cada otimização e mostra o que está errado, por que importa e como corrigir. A análise não altera nada: só o que você marcar é aplicado, com backup para desfazer.'
     $row = New-Row
     [void]$row.Children.Add((New-ActionButton 'Analisar o servidor' 'smart_run' 'Primary' 'Somente leitura. Leva de 1 a 3 minutos.'))
-    $script:SmartWU = New-Check 'Incluir Windows Update (mais lento)' $false 'Consulta atualizacoes pendentes; pode levar varios minutos'
+    $script:SmartWU = New-Check 'Incluir Windows Update (mais lento)' $false 'Consulta atualizações pendentes; pode levar vários minutos'
     $script:SmartWU.Margin = '8,8,0,0'
     [void]$row.Children.Add($script:SmartWU)
     [void]$s.Panel.Children.Add($row)
@@ -2080,19 +3027,19 @@ function Build-PageSmart {
     $sum.Orientation = 'Horizontal'; $sum.Margin = '0,8,0,4'
     $script:SmartScore = New-TB '--' 40 $Pal.TextStrong -Bold -Margin '0,0,18,0'
     [void]$sum.Children.Add($script:SmartScore)
-    $script:SmartSummary = New-TB 'Ainda sem analise. Clique em "Analisar o servidor".' 13 $Pal.Text -Margin '0,8,0,0'
+    $script:SmartSummary = New-TB 'Ainda sem análise. Clique em "Analisar o servidor".' 13 $Pal.Text -Margin '0,8,0,0'
     $script:SmartSummary.MaxWidth = 900
     [void]$sum.Children.Add($script:SmartSummary)
     [void]$s.Panel.Children.Add($sum)
-    [void]$s.Panel.Children.Add((New-Hint 'Pontuacao de 0 a 100: parte de 100 e desconta por sugestao em aberto (critico 15, alto 8, medio 4, baixo 1). Ajustes de reboot ou logon contam como resolvidos assim que gravados.'))
+    [void]$s.Panel.Children.Add((New-Hint 'Pontuação de 0 a 100: parte de 100 e desconta por sugestão em aberto (crítico 15, alto 8, médio 4, baixo 1). Ajustes de reboot ou logon contam como resolvidos assim que gravados.'))
     [void]$root.Children.Add($s.Border)
 
-    $s2 = New-Section 'Sugestoes' 'As recomendadas ja vem marcadas: sao seguras com usuarios conectados. Itens Moderado ou Janela de manutencao ficam desmarcados para voce decidir. Itens manuais mostram onde resolver.'
+    $s2 = New-Section 'Sugestões' 'As recomendadas já vem marcadas: são seguras com usuários conectados. Itens Moderado ou Janela de manutenção ficam desmarcados para você decidir. Itens manuais mostram onde resolver.'
     $bar = New-Row
     [void]$bar.Children.Add((New-PlainButton 'Marcar recomendadas' { Set-SmartChecks 'rec' }))
     [void]$bar.Children.Add((New-PlainButton 'Marcar todas' { Set-SmartChecks 'all' }))
     [void]$bar.Children.Add((New-PlainButton 'Desmarcar todas' { Set-SmartChecks 'none' }))
-    [void]$bar.Children.Add((New-ActionButton 'Aplicar selecionadas' 'smart_apply' 'Primary' 'Aplica com backup (Rollback na pagina Ferramentas). Nada reinicia servidor, rede, TermService ou Spooler.'))
+    [void]$bar.Children.Add((New-ActionButton 'Aplicar selecionadas' 'smart_apply' 'Primary' 'Aplica com backup (Rollback na página Ferramentas). Nada reinicia servidor, rede, TermService ou Spooler.'))
     [void]$s2.Panel.Children.Add($bar)
     $script:SmartSelInfo = New-TB '' 12 $Pal.TextDim -Margin '0,0,0,8'
     [void]$s2.Panel.Children.Add($script:SmartSelInfo)
@@ -2115,27 +3062,22 @@ function Update-SmartSelInfo {
     if (-not $script:SmartSelInfo) { return }
     $sel = @($script:SmartChecks | Where-Object { $_.IsChecked })
     $risky = @($sel | Where-Object { $_.Tag.Risco -ne 'Seguro' })
-    $script:SmartSelInfo.Text = ("{0} de {1} correcao(oes) automatica(s) marcada(s){2}" -f $sel.Count, $script:SmartChecks.Count, $(if ($risky.Count) { ", $($risky.Count) com risco moderado ou que pede janela de manutencao" } else { '' }))
-}
-
-function New-SmartPill {
-    param([string]$Text, [string]$Color)
-    $b = New-Object System.Windows.Controls.Border
-    $b.CornerRadius = '9'; $b.Padding = '8,1,8,2'; $b.Margin = '0,0,8,0'; $b.VerticalAlignment = 'Center'
-    $b.BorderBrush = Get-Brush $Color; $b.BorderThickness = '1'
-    $b.Child = New-TB $Text 11 $Color -Bold
-    return $b
+    $script:SmartSelInfo.Text = ("{0} de {1} correção(ões) automática(s) marcada(s){2}" -f $sel.Count, $script:SmartChecks.Count, $(if ($risky.Count) { ", $($risky.Count) com risco moderado ou que pede janela de manutenção" } else { '' }))
 }
 
 function New-SmartCard {
     param($F)
-    $sevCol = $SmartSevColor[[string]$F.Severidade]; if (-not $sevCol) { $sevCol = $Pal.TextDim }
+    $si = $SevInfo[[string]$F.Severidade]; if (-not $si) { $si = $SevInfo.Baixo }
+    $sevFill = $Pal[$si[3]]
     $card = New-Object System.Windows.Controls.Border
-    $card.Background = Get-Brush $Pal.Bg; $card.BorderBrush = Get-Brush $Pal.BorderSoft; $card.BorderThickness = '4,1,1,1'
-    $card.BorderBrush = Get-Brush $sevCol
-    $card.CornerRadius = '8'; $card.Padding = '14,10,14,8'; $card.Margin = '0,0,0,10'
+    $card.Background = Get-Brush $Pal.Surface; $card.BorderBrush = Get-Brush $Pal.Border; $card.BorderThickness = '1'
+    $card.CornerRadius = '10'; $card.Padding = '10,10,14,10'; $card.Margin = '0,0,0,10'
     $dock = New-Object System.Windows.Controls.DockPanel
     $card.Child = $dock
+    $stripe = New-Object System.Windows.Controls.Border
+    $stripe.Width = 4; $stripe.CornerRadius = '2'; $stripe.Background = Get-Brush $sevFill; $stripe.Margin = '0,0,14,0'
+    [System.Windows.Controls.DockPanel]::SetDock($stripe, 'Left')
+    [void]$dock.Children.Add($stripe)
 
     $left = New-Object System.Windows.Controls.StackPanel
     $left.Width = 34; $left.Margin = '0,2,6,0'
@@ -2144,7 +3086,7 @@ function New-SmartCard {
     if ($F.Automatica -and -not $F.Ignorada) {
         $cb = New-Object System.Windows.Controls.CheckBox
         $cb.IsChecked = [bool]$F.Recomendada; $cb.Tag = $F
-        $cb.ToolTip = 'Marque para aplicar esta correcao'
+        $cb.ToolTip = 'Marque para aplicar esta correção'
         $cb.Add_Click({ Update-SmartSelInfo })
         [void]$script:SmartChecks.Add($cb)
         [void]$left.Children.Add($cb)
@@ -2155,18 +3097,18 @@ function New-SmartCard {
 
     $body = New-Object System.Windows.Controls.StackPanel
     $hd = New-Object System.Windows.Controls.WrapPanel
-    $sevTxt = ([string]$F.Severidade).ToUpper()
-    [void]$hd.Children.Add((New-SmartPill $sevTxt $sevCol))
+    $pill = New-Pill $si[1] $si[2]; $pill.Margin = '0,0,10,0'
+    [void]$hd.Children.Add($pill)
     [void]$hd.Children.Add((New-TB ([string]$F.Titulo) 14 $Pal.TextStrong -Bold -Margin '0,0,10,0'))
     [void]$hd.Children.Add((New-TB ([string]$F.Categoria) 11.5 $Pal.TextFaint -Margin '0,3,0,0'))
-    if ($F.Ignorada) { [void]$hd.Children.Add((New-TB '   ignorada (nao conta na pontuacao)' 11.5 $Pal.TextFaint -Margin '0,3,0,0')) }
+    if ($F.Ignorada) { [void]$hd.Children.Add((New-TB '   ignorada (não conta na pontuação)' 11.5 $Pal.TextFaint -Margin '0,3,0,0')) }
     elseif ($F.Prioridade -gt 0) { [void]$hd.Children.Add((New-TB ("   comece por aqui ({0})" -f $F.Prioridade) 11.5 $Pal.Ok -Bold -Margin '0,3,0,0')) }
     elseif ($F.Recomendada) { [void]$hd.Children.Add((New-TB '   recomendada' 11.5 $Pal.Ok -Margin '0,3,0,0')) }
     [void]$body.Children.Add($hd)
     [void]$body.Children.Add((New-TB ([string]$F.Problema) 13 $Pal.Text -Margin '0,6,0,0'))
     if ($F.PorQue) { [void]$body.Children.Add((New-TB ([string]$F.PorQue) 12 $Pal.TextDim -Margin '0,3,0,0')) }
     $fix = New-TB '' 12.5 $Pal.Text -Margin '0,6,0,0'
-    $r1 = New-Object System.Windows.Documents.Run('Correcao: '); $r1.FontWeight = [System.Windows.FontWeights]::SemiBold; $r1.Foreground = Get-Brush $Pal.Accent
+    $r1 = New-Object System.Windows.Documents.Run('Correção: '); $r1.FontWeight = [System.Windows.FontWeights]::SemiBold; $r1.Foreground = Get-Brush $Pal.Accent
     [void]$fix.Inlines.Add($r1); [void]$fix.Inlines.Add((New-Object System.Windows.Documents.Run([string]$F.Correcao)))
     [void]$body.Children.Add($fix)
 
@@ -2174,13 +3116,15 @@ function New-SmartCard {
     $meta = New-Object System.Windows.Controls.WrapPanel
     $meta.Margin = '0,6,0,0'
     if ($F.Automatica) {
-        $rc = $SmartRiskColor[[string]$F.Risco]; if (-not $rc) { $rc = $Pal.TextDim }
-        [void]$meta.Children.Add((New-SmartPill ("Risco: {0}" -f $F.Risco) $rc))
+        $rl = $SmartRiskLevel[[string]$F.Risco]; if (-not $rl) { $rl = 'neutral' }
+        $pill = New-Pill ("Risco: {0}" -f $(if ($F.Risco -eq 'Janela de manutencao') { 'Janela de manutenção' } else { $F.Risco })) $rl; $pill.Margin = '0,0,10,0'
+        [void]$meta.Children.Add($pill)
         [void]$meta.Children.Add((New-TB ("Vale: {0}" -f $F.Quando) 11.5 $Pal.TextDim -Margin '0,2,14,0'))
-        [void]$meta.Children.Add((New-TB ("Usuarios: {0}" -f $F.Usuarios) 11.5 $Pal.TextDim -Margin '0,2,0,0'))
-        if ($F.Digitar) { [void]$meta.Children.Add((New-TB ("   pede confirmacao digitada ({0})" -f $F.Digitar) 11.5 $Pal.Warn -Margin '0,2,0,0')) }
+        [void]$meta.Children.Add((New-TB ("Usuários: {0}" -f $F.Usuarios) 11.5 $Pal.TextDim -Margin '0,2,14,0'))
+        if ($F.Digitar) { [void]$meta.Children.Add((New-TB ("pede confirmação digitada ({0})" -f $F.Digitar) 11.5 $Pal.Warn -Margin '0,2,14,0')) }
     } else {
-        [void]$meta.Children.Add((New-SmartPill 'Manual' $Pal.TextDim))
+        $pill = New-Pill 'Manual' 'neutral'; $pill.Margin = '0,0,10,0'
+        [void]$meta.Children.Add($pill)
         if ($F.Pagina -and $NavItems.Contains([string]$F.Pagina)) {
             $go = New-PlainButton ("Abrir: {0}" -f $NavItems[[string]$F.Pagina][1]) { param($sd, $e) Show-Page ([string]$sd.Tag) }
             $go.Tag = [string]$F.Pagina; $go.MinHeight = 26; $go.Margin = '0,0,8,0'; $go.FontSize = 11.5
@@ -2189,7 +3133,7 @@ function New-SmartCard {
     }
     $ig = New-PlainButton $(if ($F.Ignorada) { 'Voltar a considerar' } else { 'Ignorar' }) { param($sd, $e) $script:SmartIgnoreReq = $sd.Tag; Invoke-ActionKey 'smart_ignore' }
     $ig.Tag = @{ Id = [string]$F.Id; On = (-not [bool]$F.Ignorada); Titulo = [string]$F.Titulo }; $ig.MinHeight = 26; $ig.Margin = '0,0,8,0'; $ig.FontSize = 11.5
-    $ig.ToolTip = 'Use quando a sugestao nao se aplica a este servidor (ex.: bloqueio proposital). Ela sai da pontuacao e nao volta a vir marcada.'
+    $ig.ToolTip = 'Use quando a sugestão não se aplica a este servidor (ex.: bloqueio proposital). Ela sai da pontuação e não volta a vir marcada.'
     [void]$meta.Children.Add($ig)
     $det = @($F.Detalhes | Where-Object { $_ })
     if ($det.Count -gt 0) {
@@ -2207,9 +3151,10 @@ function New-SmartCard {
 
 function Update-SmartView {
     param($Result, [string]$Origin = '')
-    if (-not $script:SmartList) { return }
     if (-not $Result) { return }
     $script:SmartData = $Result
+    Update-DashSmart
+    if (-not $script:SmartList) { return }
     $script:SmartChecks.Clear()
     $script:SmartList.Children.Clear()
     $sug = @($Result.Sugestoes | Where-Object { $_ })
@@ -2222,10 +3167,10 @@ function Update-SmartView {
     $auto = @($sug | Where-Object { $_.Automatica -and -not $_.Ignorada }).Count
     $open = $sug.Count - $nIgn
     $line3 = if ($Result.Tendencia) { "`nEventos de 7 dias: $(if ($Result.SinaisEventos) { $Result.SinaisEventos } else { 'nada relevante' }). Tendencia: $($Result.Tendencia)." } else { '' }
-    $script:SmartSummary.Text = ("{0}  |  analise de {1}{2}`n{3} sugestao(oes): {4} critica(s), {5} alta(s), {6} media(s), {7} baixa(s). {8} com correcao automatica, {9} manual(is){10}.`n{11}, {12} sessao(oes), {13} GB de RAM. Nota de saude: {14}.{15}" -f `
-        $Result.Faixa, $when, $(if ($Origin) { " ($Origin)" } else { '' }), $open, $cnt.Critico, $cnt.Alto, $cnt.Medio, $cnt.Baixo, $auto, ($open - $auto), $(if ($nIgn) { ", $nIgn ignorada(s)" } else { '' }), $Result.Plataforma, $Result.Sessoes, $Result.RamGB, $Result.NotaSaude, $line3)
+    $script:SmartSummary.Text = ("{0}  |  análise de {1}{2}`n{3} sugestão(ões): {4} crítica(s), {5} alta(s), {6} média(s), {7} baixa(s). {8} com correção automática, {9} manual(is){10}.`n{11}, {12} sessão(ões), {13} GB de RAM. Nota de saúde: {14}.{15}" -f `
+        $(switch ([string]$Result.Faixa) { 'Atencao' { 'Atenção' } 'Critico' { 'Crítico' } default { "$($Result.Faixa)" } }), $when, $(if ($Origin) { " ($Origin)" } else { '' }), $open, $cnt.Critico, $cnt.Alto, $cnt.Medio, $cnt.Baixo, $auto, ($open - $auto), $(if ($nIgn) { ", $nIgn ignorada(s)" } else { '' }), $Result.Plataforma, $Result.Sessoes, $Result.RamGB, $Result.NotaSaude, $line3)
     if ($sug.Count -eq 0) {
-        [void]$script:SmartList.Children.Add((New-TB 'Nenhum problema encontrado. O servidor ja esta otimizado.' 14 $Pal.Ok -Margin '0,4,0,8'))
+        [void]$script:SmartList.Children.Add((New-TB 'Nenhum problema encontrado. O servidor já está otimizado.' 14 $Pal.Ok -Margin '0,4,0,8'))
     } else {
         foreach ($f in $sug) { [void]$script:SmartList.Children.Add((New-SmartCard $f)) }
     }
@@ -2234,23 +3179,23 @@ function Update-SmartView {
 
 function Load-SmartLast {
     if (-not (Test-Path -LiteralPath $SmartLastFile)) { return }
-    try { Update-SmartView (Get-Content -LiteralPath $SmartLastFile -Raw -Encoding UTF8 | ConvertFrom-Json) 'ultima salva' } catch { }
+    try { Update-SmartView (Get-Content -LiteralPath $SmartLastFile -Raw -Encoding UTF8 | ConvertFrom-Json) 'última salva' } catch { }
 }
 
 function Get-SmartApplyRequest {
     $sel = @($script:SmartChecks | Where-Object { $_.IsChecked } | ForEach-Object { $_.Tag })
-    if ($sel.Count -eq 0) { Show-Msg 'Marque ao menos uma sugestao com correcao automatica.' 'Warning'; return $null }
+    if ($sel.Count -eq 0) { Show-Msg 'Marque ao menos uma sugestão com correção automática.' 'Warning'; return $null }
     $lines = @($sel | ForEach-Object { " - {0}  [{1}; vale: {2}]" -f $_.Titulo, $_.Risco, $_.Quando })
     $risky = @($sel | Where-Object { $_.Risco -ne 'Seguro' })
-    $txt = "Aplicar $($sel.Count) correcao(oes)?`n`n" + (($lines | Select-Object -First 20) -join "`n")
+    $txt = "Aplicar $($sel.Count) correção(ões)?`n`n" + (($lines | Select-Object -First 20) -join "`n")
     if ($lines.Count -gt 20) { $txt += "`n ... e mais $($lines.Count - 20)" }
-    if ($risky.Count) { $txt += "`n`nAtencao, $($risky.Count) item(ns) nao sao 100% sem efeito:`n" + (($risky | ForEach-Object { " - $($_.Titulo): $($_.Usuarios)" }) -join "`n") }
+    if ($risky.Count) { $txt += "`n`nAtenção, $($risky.Count) item(ns) não são 100% sem efeito:`n" + (($risky | ForEach-Object { " - $($_.Titulo): $($_.Usuarios)" }) -join "`n") }
     $txt += "`n`nTudo com backup (Rollback em Ferramentas). Nada reinicia servidor, rede, TermService ou Spooler."
     if (-not (Ask-YesNo $txt)) { return $null }
     $typed = @()
     foreach ($w in @($sel | Where-Object { $_.Digitar } | ForEach-Object { [string]$_.Digitar } | Sort-Object -Unique)) {
         $who = ($sel | Where-Object { $_.Digitar -eq $w } | ForEach-Object Titulo) -join ', '
-        if (Ask-Typed $w "$who pode afetar usuarios conectados.") { $typed += $w } else { Add-LogLine "  '$who' nao sera aplicado (confirmacao digitada nao feita)." 'Yellow' }
+        if (Ask-Typed $w "$who pode afetar usuários conectados.") { $typed += $w } else { Add-LogLine "  '$who' não será aplicado (confirmação digitada não feita)." 'Yellow' }
     }
     return @{ Vars = @{ GuiSmartIds = [string[]]@($sel | ForEach-Object { [string]$_.Id }) }; Answers = (@($true) * 60); Typed = $typed }
 }
@@ -2265,22 +3210,22 @@ $Actions = @{
     smart_ignore    = @{ T = 'Ignorar ou reconsiderar sugestao'; Raw = $true; B = 'Set-SmartIgnored -Id $GuiSmartIgnId -On $GuiSmartIgnOn'; Pre = {
                           $q = $script:SmartIgnoreReq
                           if (-not $q) { return $null }
-                          if ($q.On -and -not (Ask-YesNo "Ignorar '$($q.Titulo)' neste servidor?`nEla sai da pontuacao e nao volta a vir marcada. Da para voltar atras no mesmo cartao.")) { return $null }
-                          @{ Vars = @{ GuiSmartIgnId = [string]$q.Id; GuiSmartIgnOn = [bool]$q.On } } }; After = { if ($sync.Extra) { Update-SmartView $sync.Extra 'ultima salva' } } }
-    smart_apply     = @{ T = 'Aplicar sugestoes da analise'; Raw = $true; B = 'Run-SmartApply -Ids $GuiSmartIds'; Pre = { Get-SmartApplyRequest }; After = { Update-SmartView $sync.Extra 'reanalise apos aplicar'; if ($script:BkList) { Load-Backups } } }
+                          if ($q.On -and -not (Ask-YesNo "Ignorar '$($q.Titulo)' neste servidor?`nEla sai da pontuação e não volta a vir marcada. Dá para voltar atrás no mesmo cartão.")) { return $null }
+                          @{ Vars = @{ GuiSmartIgnId = [string]$q.Id; GuiSmartIgnOn = [bool]$q.On } } }; After = { if ($sync.Extra) { Update-SmartView $sync.Extra 'última salva' } } }
+    smart_apply     = @{ T = 'Aplicar sugestoes da analise'; Raw = $true; B = 'Run-SmartApply -Ids $GuiSmartIds'; Pre = { Get-SmartApplyRequest }; After = { Update-SmartView $sync.Extra 'reanálise após aplicar'; if ($script:BkList) { Load-Backups } } }
     diag_full       = @{ T = 'Diagnostico completo'; Raw = $true; B = 'Run-Diagnostics'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView } }
     client_report   = @{ T = 'Relatorio para o cliente'; Raw = $true; B = 'Run-ClientReport'; Pre = { @{ Vars = (Get-DiagVars) } }; After = { Update-ScoreView; if ($sync.LastHtml -and (Test-Path -LiteralPath $sync.LastHtml)) { Start-Process $sync.LastHtml } } }
     diag_oracle     = @{ T = 'Oracle e WinThor'; B = '$script:DryRun = $true; Invoke-Module ''Oracle e WinThor'' $true { Diag-OracleWinThor }' }
     av_list         = @{ T = 'Antivirus e exclusoes'; B = 'Invoke-Module ''Antivirus'' $true { $null = Diag-Antivirus }'; After = {
                           $list = @($sync.Extra)
                           $script:AvGrid.ItemsSource = $list
-                          $script:AvInfo.Text = ("{0} sugestao(oes), {1} ja aplicada(s) no Defender. Selecione as linhas e clique em Aplicar." -f $list.Count, @($list | Where-Object { $_.JaExiste }).Count)
+                          $script:AvInfo.Text = ("{0} sugestão(ões), {1} já aplicada(s) no Defender. Selecione as linhas e clique em Aplicar." -f $list.Count, @($list | Where-Object { $_.JaExiste }).Count)
                       } }
     av_apply        = @{ T = 'Aplicar exclusoes no Defender'; B = 'Apply-DefenderExclusions -Items $GuiAvItems'; Pre = {
                           $sel = @($script:AvGrid.SelectedItems | Where-Object { -not $_.JaExiste })
-                          if ($sel.Count -eq 0) { Show-Msg 'Selecione na tabela as sugestoes que ainda nao existem no Defender.' 'Warning'; return $null }
+                          if ($sel.Count -eq 0) { Show-Msg 'Selecione na tabela as sugestões que ainda não existem no Defender.' 'Warning'; return $null }
                           $txt = ($sel | Select-Object -First 15 | ForEach-Object { "$($_.Tipo): $($_.Valor)" }) -join "`n"
-                          if (-not (Ask-YesNo "Adicionar $($sel.Count) exclusao(oes) no Microsoft Defender?`nEsses itens deixam de ser escaneados em tempo real. Com backup (Rollback).`n`n$txt")) { return $null }
+                          if (-not (Ask-YesNo "Adicionar $($sel.Count) exclusão(ões) no Microsoft Defender?`nEsses itens deixam de ser escaneados em tempo real. Com backup (Rollback).`n`n$txt")) { return $null }
                           @{ Vars = @{ GuiAvItems = $sel }; Answers = @($true) } }; After = { $script:AvGrid.ItemsSource = $null; $script:AvInfo.Text = 'Aplicado. Liste de novo para conferir.' } }
     cfg_save        = @{ T = 'Salvar configuracao'; B = 'Save-SuiteConfig (ConvertTo-PlainHashtable ($GuiCfgJson | ConvertFrom-Json))'; Pre = {
                           try { $cfg = Get-ConfigFromUi } catch { Show-Msg $_.Exception.Message 'Warning'; return $null }
@@ -2288,67 +3233,67 @@ $Actions = @{
                           $script:CfgCache = $json | ConvertFrom-Json
                           @{ Vars = @{ GuiCfgJson = $json } } }; After = { Start-DashRefresh } }
     cfg_smtp        = @{ T = 'Salvar credencial SMTP'; B = 'Save-SmtpCredential (Get-Credential)'; Pre = {
-                          $c = Get-Credential -Message 'Usuario e senha do servidor SMTP'
+                          $c = Get-Credential -Message 'Usuário e senha do servidor SMTP'
                           if (-not $c) { return $null }
                           @{ Vars = @{ Credential = $c } } } }
     alert_test      = @{ T = 'Alerta de teste'; B = 'Run-Alerts -Test' }
-    alert_task      = @{ T = 'Tarefa de alertas'; B = 'Install-AlertSchedule'; Confirm = 'Criar (ou atualizar) a tarefa de alertas como SYSTEM? Ela so le metricas, grava o historico e envia avisos. A suite e copiada para C:\ProgramData\WTS_Suite.'; After = { Start-DashRefresh } }
-    alert_remove    = @{ T = 'Remover tarefa de alertas'; B = 'Remove-AlertSchedule'; Confirm = 'Remover a tarefa de alertas? O historico para de ser coletado a cada X minutos.'; After = { Start-DashRefresh } }
+    alert_task      = @{ T = 'Tarefa de alertas'; B = 'Install-AlertSchedule'; Confirm = 'Criar (ou atualizar) a tarefa de alertas como SYSTEM? Ela só lê métricas, grava o histórico e envia avisos. A suíte é copiada para C:\ProgramData\WTS_Suite.'; After = { Start-DashRefresh } }
+    alert_remove    = @{ T = 'Remover tarefa de alertas'; B = 'Remove-AlertSchedule'; Confirm = 'Remover a tarefa de alertas? O histórico para de ser coletado a cada X minutos.'; After = { Start-DashRefresh } }
     upd_check       = @{ T = 'Verificar atualizacao'; B = '$i = Get-SuiteUpdateInfo; Add-Audit ''Atualizacao'' ''Verificacao'' $(if ($i.Disponivel) { ''ALERTA'' } else { ''INFO'' }) ("Instalada {0}. {1}" -f $script:SuiteVersion, $i.Motivo)' }
-    upd_apply       = @{ T = 'Atualizar a suite'; B = 'Update-SuiteFromSource'; Pre = {
-                          if (-not (Ask-YesNo "Atualizar a WTS Suite a partir da pasta configurada?`n- Confere sintaxe (e assinatura, se exigida) antes de copiar.`n- Os arquivos atuais vao para o backup (Rollback).`n- Nada e reiniciado; vale na proxima abertura.")) { return $null }
-                          @{ Answers = @($true) } }; After = { Show-Msg 'Se a atualizacao foi aplicada (veja o log), feche e abra a WTS Suite de novo.'; if ($script:UpdBanner) { $script:UpdBanner.Visibility = 'Collapsed' } } }
+    upd_apply       = @{ T = 'Atualizar a suíte'; B = 'Update-SuiteFromSource'; Pre = {
+                          if (-not (Ask-YesNo "Atualizar a WTS Suite a partir da pasta configurada?`n- Confere sintaxe (e assinatura, se exigida) antes de copiar.`n- Os arquivos atuais vão para o backup (Rollback).`n- Nada é reiniciado; vale na próxima abertura.")) { return $null }
+                          @{ Answers = @($true) } }; After = { Show-Msg 'Se a atualização foi aplicada (veja o log), feche e abra a WTS Suite de novo.'; if ($script:UpdBanner) { $script:UpdBanner.Visibility = 'Collapsed' } } }
     opt_sim_padrao  = @{ T = 'Simular otimizacao (Padrao)'; Raw = $true; B = 'Run-Optimization -Simulate $true'; Pre = { $h = Get-ProfileValues 'Padrao'; $h.Remove('Desc'); @{ Vars = $h } } }
     opt_sim         = @{ T = 'Simular otimizacao'; Raw = $true; B = 'Run-Optimization -Simulate $true'; Pre = { @{ Vars = (Get-OptVars) } } }
     opt_apply       = @{ T = 'Aplicar otimizacao'; Raw = $true; B = 'Run-Optimization -Simulate $false'; Pre = {
                           $v = Get-OptVars
                           $n = @($v.Keys | Where-Object { $_ -like 'Cfg_*' -and $v[$_] }).Count
                           $instSel = @($v.InstallerChoice.Keys | Where-Object { $v.InstallerChoice[$_] })
-                          $instTxt = if ($instSel.Count -gt 0) { "`n- Tambem instala: $($instSel -join ', ')" + $(if ($instSel -match '(?i)^virtio') { ' (VirtIO: so instala se NAO houver usuarios conectados; a rede reinicia por segundos; reboot recomendado depois)' } else { '' }) } else { '' }
-                          if (-not (Ask-YesNo "Aplicar $n grupo(s) de ajustes?`n`n- Nada derruba sessoes RDP nem reinicia o servidor.`n- Tudo vai para backup (Ferramentas > Rollback).`n- Alguns ajustes so valem apos reboot/logon (listados no log).$instTxt`n`nDica: rode Simular antes.")) { return $null }
+                          $instTxt = if ($instSel.Count -gt 0) { "`n- Também instala: $($instSel -join ', ')" + $(if ($instSel -match '(?i)^virtio') { ' (VirtIO: só instala se NÃO houver usuários conectados; a rede reinicia por segundos; reboot recomendado depois)' } else { '' }) } else { '' }
+                          if (-not (Ask-YesNo "Aplicar $n grupo(s) de ajustes?`n`n- Nada derruba sessões RDP nem reinicia o servidor.`n- Tudo vai para backup (Ferramentas > Rollback).`n- Alguns ajustes só valem após reboot/logon (listados no log).$instTxt`n`nDica: rode Simular antes.")) { return $null }
                           @{ Vars = $v; Answers = @($true) } } }
     heap_sim        = @{ T = 'Simular heap/sessao'; Raw = $true; B = 'Run-Heap -Simulate $true'; Pre = { @{ Vars = (Get-HeapVars) } } }
     heap_apply      = @{ T = 'Aplicar heap/sessao'; Raw = $true; B = 'Run-Heap -Simulate $false'; Pre = {
-                          if (-not (Ask-YesNo "Gravar SharedSection/SessionViewSize?`nSo vale apos o REBOOT. Com backup.")) { return $null }
+                          if (-not (Ask-YesNo "Gravar SharedSection/SessionViewSize?`nSó vale após o REBOOT. Com backup.")) { return $null }
                           @{ Vars = (Get-HeapVars); Answers = @($true) } } }
     rep_quick       = @{ T = 'Saude rapida'; B = '$script:Sessions = Get-SessionSummary; Repair-QuickHealth' }
     rep_dismcheck   = @{ T = 'DISM CheckHealth + ScanHealth'; B = 'Repair-DismCheck' }
     rep_chkro       = @{ T = 'CHKDSK somente leitura'; B = 'Repair-ChkdskReadOnly' }
     rep_sfcverify   = @{ T = 'SFC /verifyonly'; B = 'Repair-SfcVerifyOnly' }
-    rep_dismrestore = @{ T = 'DISM RestoreHealth'; B = 'Repair-DismRestore'; Confirm = 'DISM RestoreHealth: CPU/disco altos por 15 a 60 min (roda em prioridade baixa). Nao derruba sessoes. Continuar?' }
-    rep_sfc         = @{ T = 'SFC /scannow'; B = 'Repair-Sfc'; Confirm = 'SFC /scannow: CPU/disco moderados por 10 a 30 min. Nao derruba sessoes. Continuar?' }
-    rep_seq         = @{ T = 'DISM RestoreHealth + SFC'; B = 'Repair-DismRestore; Repair-Sfc'; Confirm = 'DISM RestoreHealth e depois SFC: 30 a 90 min de CPU/disco altos (prioridade baixa). Nao derruba sessoes. Continuar?' }
+    rep_dismrestore = @{ T = 'DISM RestoreHealth'; B = 'Repair-DismRestore'; Confirm = 'DISM RestoreHealth: CPU/disco altos por 15 a 60 min (roda em prioridade baixa). Não derruba sessões. Continuar?' }
+    rep_sfc         = @{ T = 'SFC /scannow'; B = 'Repair-Sfc'; Confirm = 'SFC /scannow: CPU/disco moderados por 10 a 30 min. Não derruba sessões. Continuar?' }
+    rep_seq         = @{ T = 'DISM RestoreHealth + SFC'; B = 'Repair-DismRestore; Repair-Sfc'; Confirm = 'DISM RestoreHealth e depois SFC: 30 a 90 min de CPU/disco altos (prioridade baixa). Não derruba sessões. Continuar?' }
     rep_winsxs      = @{ T = 'Limpeza do WinSxS'; B = 'Repair-ComponentCleanup'; Confirm = 'Limpeza do WinSxS (sem /ResetBase): 10 a 40 min de CPU/disco altos. Continuar?' }
-    rep_wmi         = @{ T = 'WMI: diagnostico e reparo'; B = 'Repair-WmiFull'; Confirm = "Diagnostica o WMI. Se o repositorio estiver inconsistente, roda salvagerepository; se os contadores estiverem quebrados, reconstroi.`nReset do repositorio e reinicio do servico NAO sao feitos aqui. Continuar?" }
+    rep_wmi         = @{ T = 'WMI: diagnostico e reparo'; B = 'Repair-WmiFull'; Confirm = "Diagnostica o WMI. Se o repositório estiver inconsistente, roda salvagerepository; se os contadores estiverem quebrados, reconstrói.`nReset do repositório e reinício do serviço NÃO são feitos aqui. Continuar?" }
     rep_wu          = @{ T = 'Reparar Windows Update'; B = 'Repair-WindowsUpdate'; Pre = {
                           $c = [bool]$script:RepCatroot.IsChecked
-                          if (-not (Ask-YesNo ("Para wuauserv/BITS/UsoSvc por ~1 min e renomeia SoftwareDistribution." + $(if ($c) { "`nTambem para o CryptSvc por segundos e renomeia catroot2." } else { '' }) + "`nNao afeta logon, impressao nem rede. Continuar?"))) { return $null }
+                          if (-not (Ask-YesNo ("Para wuauserv/BITS/UsoSvc por ~1 min e renomeia SoftwareDistribution." + $(if ($c) { "`nTambém para o CryptSvc por segundos e renomeia catroot2." } else { '' }) + "`nNão afeta logon, impressão nem rede. Continuar?"))) { return $null }
                           @{ Answers = @($c) } } }
     stor_diag       = @{ T = 'StorSvc: diagnostico'; B = '$null = Diag-StorSvc' }
     stor_fix        = @{ T = 'StorSvc: reparo'; B = 'Repair-StorSvc'; Pre = {
                           $u = if ($script:Dash) { [int]$script:Dash.SessAct + [int]$script:Dash.SessDisc } else { '?' }
-                          if (-not (Ask-Typed 'ISOLAR' "Reparar o StorSvc com $u sessao(oes)?`n- Configura type= own e start= demand (com backup; desfaz pelo Rollback).`n- Encerra o processo svchost do StorSvc. Se for compartilhado (ex.: UmRdpService), esses servicos param por segundos e sao religados: unidades/impressoras redirecionadas podem sumir ate o usuario reconectar.`n- Servicos criticos no mesmo processo cancelam o reparo.`n- Nunca desabilita o StorSvc.")) { return $null }
+                          if (-not (Ask-Typed 'ISOLAR' "Reparar o StorSvc com $u sessão(ões)?`n- Configura type= own e start= demand (com backup; desfaz pelo Rollback).`n- Encerra o processo svchost do StorSvc. Se for compartilhado (ex.: UmRdpService), esses serviços param por segundos e são religados: unidades/impressoras redirecionadas podem sumir até o usuário reconectar.`n- Serviços críticos no mesmo processo cancelam o reparo.`n- Nunca desabilita o StorSvc.")) { return $null }
                           @{ Typed = @('ISOLAR'); Answers = @($true) } } }
     stor_watch      = @{ T = 'StorSvc: instalar vigia'; B = 'Install-StorSvcWatch -LimitMB $GuiLimit'; Pre = {
-                          $l = 2048; if (-not [int]::TryParse($script:StorLimit.Box.Text, [ref]$l) -or $l -lt 256) { Show-Msg 'Limite invalido (minimo 256 MB).' 'Warning'; return $null }
-                          if (-not (Ask-YesNo "Instalar o vigia do StorSvc?`nA cada 5 min, como SYSTEM: se o StorSvc passar de $l MB e estiver em processo proprio, encerra e religa (com log).")) { return $null }
+                          $l = 2048; if (-not [int]::TryParse($script:StorLimit.Box.Text, [ref]$l) -or $l -lt 256) { Show-Msg 'Limite inválido (mínimo 256 MB).' 'Warning'; return $null }
+                          if (-not (Ask-YesNo "Instalar o vigia do StorSvc?`nA cada 5 min, como SYSTEM: se o StorSvc passar de $l MB e estiver em processo próprio, encerra e religa (com log).")) { return $null }
                           @{ Vars = @{ GuiLimit = $l } } } }
     stor_unwatch    = @{ T = 'StorSvc: remover vigia'; B = 'Remove-StorSvcWatch'; Confirm = 'Remover o vigia do StorSvc?' }
-    rep_printq      = @{ T = 'Fila de impressao'; B = 'Repair-PrintQueue'; Confirm = 'Remove SOMENTE trabalhos em ERRO ha mais de 4 h (lista no log). O Spooler nao e reiniciado. Continuar?' }
+    rep_printq      = @{ T = 'Fila de impressao'; B = 'Repair-PrintQueue'; Confirm = 'Remove SOMENTE trabalhos em ERRO há mais de 4 h (lista no log). O Spooler não é reiniciado. Continuar?' }
     rep_spooler     = @{ T = 'Reiniciar Spooler'; B = '$script:GuiAnswers.Clear(); $script:Sessions = Get-SessionSummary; if ($script:Sessions.Total -eq 0) { $script:GuiAnswers.Enqueue($true) }; $script:GuiAnswers.Enqueue([bool]$GuiSpoolClean); Repair-SpoolerRestart'; Pre = {
                           $u = if ($script:Dash) { [int]$script:Dash.SessAct + [int]$script:Dash.SessDisc } else { '?' }
-                          if (-not (Ask-Typed 'REINICIAR' "Reiniciar o Spooler com $u sessao(oes)?`n- Impressoes em andamento de TODOS sao interrompidas.`n- Impressoras redirecionadas somem das sessoes ate cada usuario reconectar.")) { return $null }
+                          if (-not (Ask-Typed 'REINICIAR' "Reiniciar o Spooler com $u sessão(ões)?`n- Impressões em andamento de TODOS são interrompidas.`n- Impressoras redirecionadas somem das sessões até cada usuário reconectar.")) { return $null }
                           @{ Typed = @('REINICIAR'); Vars = @{ GuiSpoolClean = [bool]$script:RepSpoolClean.IsChecked } } } }
     rep_chkboot     = @{ T = 'Agendar CHKDSK no boot'; B = 'Repair-ChkdskSchedule'; Pre = {
-                          if (-not (Ask-Typed 'AGENDAR' "Agendar CHKDSK de $env:SystemDrive para o PROXIMO REBOOT?`nO boot pode demorar de minutos a horas (servidor fora do ar).")) { return $null }
+                          if (-not (Ask-Typed 'AGENDAR' "Agendar CHKDSK de $env:SystemDrive para o PRÓXIMO REBOOT?`nO boot pode demorar de minutos a horas (servidor fora do ar).")) { return $null }
                           @{ Answers = @($true) } } }
     dom_diag        = @{ T = 'Diagnostico de dominio'; B = '$null = Diag-Domain' }
     dom_sc          = @{ T = 'Reparar canal seguro'; B = 'Repair-SecureChannel $null'; Pre = {
-                          $c = Get-Credential -Message 'Conta do dominio com permissao para resetar a conta de computador'
+                          $c = Get-Credential -Message 'Conta do domínio com permissão para resetar a conta de computador'
                           if (-not $c) { return $null }
                           @{ Vars = @{ Credential = $c } } } }
     dom_pwd         = @{ T = 'Resetar senha da conta de computador'; B = 'Repair-MachinePassword'; Pre = {
-                          $c = Get-Credential -Message 'Conta do dominio com permissao na conta de computador'
+                          $c = Get-Credential -Message 'Conta do domínio com permissão na conta de computador'
                           if (-not $c) { return $null }
                           @{ Vars = @{ Credential = $c } } } }
     dom_time        = @{ T = 'Ressincronizar hora'; B = 'Repair-TimeSync' }
@@ -2358,7 +3303,7 @@ $Actions = @{
                           if (-not $it) { Show-Msg 'Escolha a placa de rede.' 'Warning'; return $null }
                           $ips = @($script:DnsIps.Box.Text -split '[,; ]+' | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' })
                           if ($ips.Count -eq 0) { Show-Msg 'Informe ao menos um IP valido.' 'Warning'; return $null }
-                          if (-not (Ask-YesNo "Trocar o DNS de '$($it.Tag)' para: $($ips -join ', ')?`nNao reinicia a placa. Com backup.")) { return $null }
+                          if (-not (Ask-YesNo "Trocar o DNS de '$($it.Tag)' para: $($ips -join ', ')?`nNão reinicia a placa. Com backup.")) { return $null }
                           @{ Vars = @{ GuiIf = [string]$it.Tag; GuiIps = $ips } } }; After = { Load-DnsInterfaces } }
     diag_logon      = @{ T = 'Diagnostico de logon lento'; B = 'Invoke-Module ''Diagnostico de logon'' $true { Diag-SlowLogon }' }
     diag_crash      = @{ T = 'Telas azuis e travamentos'; B = 'Diag-Crash' }
@@ -2366,7 +3311,7 @@ $Actions = @{
     rdp_diag        = @{ T = 'Diagnostico RDP'; B = '$null = Diag-RdpRedirection' }
     rdp_fix         = @{ T = 'Liberar redirecionamentos RDP'; B = 'Repair-RdpRedirection'; Pre = {
                           $i = [bool]$script:RdpIdle.IsChecked
-                          if (-not (Ask-YesNo ("Liberar clipboard/unidades/impressoras/portas bloqueados?" + $(if ($i) { "`nTambem remove os limites de ociosidade/desconexao (sessoes desconectadas ficam abertas)." } else { '' }) + "`nVale na proxima conexao. Ninguem cai. Com backup."))) { return $null }
+                          if (-not (Ask-YesNo ("Liberar clipboard/unidades/impressoras/portas bloqueados?" + $(if ($i) { "`nTambém remove os limites de ociosidade/desconexão (sessões desconectadas ficam abertas)." } else { '' }) + "`nVale na próxima conexão. Ninguém cai. Com backup."))) { return $null }
                           @{ Answers = @($i) } } }
     prof_list       = @{ T = 'Listar perfis antigos'; B = '$script:GuiExtra = @(Get-StaleProfiles -Days $GuiDays -WithSize:$GuiSize); Write-Host ("  {0} perfil(is) candidato(s)" -f $script:GuiExtra.Count) -ForegroundColor Cyan'; Raw = $true; Pre = {
                           $d = 90; [void][int]::TryParse($script:ProfDays.Box.Text, [ref]$d)
@@ -2380,11 +3325,11 @@ $Actions = @{
                           $sel = @($script:ProfGrid.SelectedItems)
                           if ($sel.Count -eq 0) { Show-Msg 'Selecione os perfis na tabela.' 'Warning'; return $null }
                           $names = ($sel | Select-Object -First 15 | ForEach-Object { "$($_.Usuario)  ($($_.Motivo))" }) -join "`n"
-                          if (-not (Ask-Typed 'EXCLUIR' "Excluir PERMANENTEMENTE $($sel.Count) perfil(is)? Pasta e registro serao apagados; nao ha rollback.`n`n$names")) { return $null }
-                          @{ Vars = @{ GuiSids = @($sel | ForEach-Object { $_.SID }) } } }; After = { $script:ProfGrid.ItemsSource = $null; $script:ProfInfo.Text = 'Exclusao concluida. Liste de novo para conferir.' } }
+                          if (-not (Ask-Typed 'EXCLUIR' "Excluir PERMANENTEMENTE $($sel.Count) perfil(is)? Pasta e registro serão apagados; não há rollback.`n`n$names")) { return $null }
+                          @{ Vars = @{ GuiSids = @($sel | ForEach-Object { $_.SID }) } } }; After = { $script:ProfGrid.ItemsSource = $null; $script:ProfInfo.Text = 'Exclusão concluida. Liste de novo para conferir.' } }
     sch_create      = @{ T = 'Criar agendamento'; B = 'Install-SuiteSchedule -Time $GuiTime -Frequency $GuiFreq -WithWindowsUpdate $GuiWU'; Pre = {
                           $t = $script:SchTime.Box.Text
-                          if ($t -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { Show-Msg 'Horario invalido. Use HH:mm, ex.: 03:00' 'Warning'; return $null }
+                          if ($t -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { Show-Msg 'Horário inválido. Use HH:mm, ex.: 03:00' 'Warning'; return $null }
                           @{ Vars = @{ GuiTime = $t; GuiFreq = $(if ($script:SchFreq.SelectedIndex -eq 1) { 'Semanal' } else { 'Diario' }); GuiWU = [bool]$script:SchWU.IsChecked } } }; After = { $script:SchStatus.Text = Get-ScheduleStatusText } }
     sch_remove      = @{ T = 'Remover agendamento'; B = 'Remove-SuiteSchedule'; Confirm = 'Remover o agendamento da WTS Suite?'; After = { $script:SchStatus.Text = Get-ScheduleStatusText } }
     support         = @{ T = 'Pacote para suporte'; B = 'Invoke-Module ''Pacote para suporte'' $true { New-SupportPackage -Days $GuiSupDays }'; Pre = {
@@ -2393,7 +3338,7 @@ $Actions = @{
     rollback        = @{ T = 'Rollback'; B = 'Invoke-Rollback $GuiBackup'; Pre = {
                           $it = $script:BkList.SelectedItem
                           if (-not $it) { Show-Msg 'Selecione um backup na lista.' 'Warning'; return $null }
-                          if (-not (Ask-YesNo "Desfazer as alteracoes de:`n$($it.Content)?`nAjustes de NTFS/heap/Fair Share voltam a valer apos reboot.")) { return $null }
+                          if (-not (Ask-YesNo "Desfazer as alterações de:`n$($it.Content)?`nAjustes de NTFS/heap/Fair Share voltam a valer após reboot.")) { return $null }
                           @{ Vars = @{ GuiBackup = [string]$it.Tag }; Answers = @($true) } }; After = { Load-Backups } }
 }
 
@@ -2402,7 +3347,7 @@ function Invoke-ActionKey {
     try {
         $a = $Actions[$Key]
         if (-not $a) { return }
-        if ($script:Task) { Show-Msg 'Ja existe uma tarefa em execucao. Aguarde ou cancele.' 'Warning'; return }
+        if ($script:Task) { Show-Msg 'Já existe uma tarefa em execução. Aguarde ou cancele.' 'Warning'; return }
         $vars = @{}; $answers = @(); $typed = @()
         if ($a.Confirm -and -not (Ask-YesNo $a.Confirm)) { return }
         if ($a.Pre) {
@@ -2428,21 +3373,21 @@ function Invoke-ActionKey {
 # ------------------------------------------------------------------------------
 # Navegacao
 # ------------------------------------------------------------------------------
-# Grupo, titulo, icone (Segoe MDL2), descricao exibida no cabecalho e construtor da pagina
+# Grupo, titulo, icone ($IconPaths), descricao (dica do menu e do caminho no topo) e construtor da pagina
 $NavItems = [ordered]@{
-    dash     = @('VISAO GERAL', 'Painel', 0xE80F, 'Situacao do servidor em tempo real e acoes rapidas.', { Build-PageDashboard })
-    smart    = @('VISAO GERAL', 'Analise inteligente', 0xE82F, 'Encontra o que esta errado, explica e aplica as correcoes que voce aceitar.', { Build-PageSmart })
-    health   = @('VISAO GERAL', 'Saude e historico', 0xE9D2, 'Nota de saude, tendencia dos indicadores e relatorio para o cliente.', { Build-PageHealth })
-    sess     = @('VISAO GERAL', 'Sessoes e processos', 0xE716, 'Consumo por usuario, mensagens e acoes sobre sessoes RDP.', { Build-PageSessions })
-    opt      = @('OTIMIZACAO', 'Otimizacao', 0xE945, 'Perfis Leve / Padrao / Maximo com simulacao, backup e rollback.', { Build-PageOptimize })
-    heap     = @('OTIMIZACAO', 'Heap / TSplus', 0xE950, 'Desktop heap e SessionViewSize para ERPs com muitas janelas.', { Build-PageHeap })
-    repair   = @('MANUTENCAO', 'Reparos do Windows', 0xE90F, 'DISM, SFC, WMI, Windows Update, StorSvc e Spooler.', { Build-PageRepair })
-    domain   = @('MANUTENCAO', 'Dominio e DNS', 0xE774, 'Canal seguro, conta de computador, hora e DNS das placas.', { Build-PageDomain })
-    diag     = @('MANUTENCAO', 'Diagnosticos', 0xE721, 'Diagnostico completo e investigacao de problemas especificos.', { Build-PageDiag })
-    av       = @('SEGURANCA', 'Antivirus', 0xEA18, 'Exclusoes recomendadas para FSLogix, WinThor, TSplus e impressao.', { Build-PageAv })
-    profiles = @('SEGURANCA', 'Perfis de usuario', 0xE77B, 'Perfis antigos, temporarios e de contas excluidas.', { Build-PageProfiles })
-    tools    = @('SISTEMA', 'Ferramentas', 0xE71D, 'Agendamento, pacote para suporte, rollback e modo console.', { Build-PageTools })
-    cfg      = @('SISTEMA', 'Configuracoes', 0xE713, 'Empresa e logo, alertas, atualizacao e limites do Oracle.', { Build-PageConfig })
+    dash     = @('Visão geral', 'Painel', 'house', 'Situação do servidor em tempo real e ações rápidas.', { Build-PageDashboard })
+    smart    = @('Visão geral', 'Análise inteligente', 'spark', 'Encontra o que está errado, explica e aplica as correções que você aceitar.', { Build-PageSmart })
+    health   = @('Visão geral', 'Saúde e histórico', 'pulse', 'Nota de saúde, tendência dos indicadores e relatório para o cliente.', { Build-PageHealth })
+    sess     = @('Visão geral', 'Sessões e processos', 'users', 'Consumo por usuário, mensagens e ações sobre sessões RDP.', { Build-PageSessions })
+    opt      = @('Otimização', 'Otimização', 'zap', 'Perfis Leve / Padrão / Máximo com simulação, backup e rollback.', { Build-PageOptimize })
+    heap     = @('Otimização', 'Heap / TSplus', 'layers', 'Desktop heap e SessionViewSize para ERPs com muitas janelas.', { Build-PageHeap })
+    repair   = @('Manutenção', 'Reparos do Windows', 'wrench', 'DISM, SFC, WMI, Windows Update, StorSvc e Spooler.', { Build-PageRepair })
+    domain   = @('Manutenção', 'Domínio e DNS', 'globe', 'Canal seguro, conta de computador, hora e DNS das placas.', { Build-PageDomain })
+    diag     = @('Manutenção', 'Diagnósticos', 'search', 'Diagnóstico completo e investigação de problemas específicos.', { Build-PageDiag })
+    av       = @('Segurança', 'Antivírus', 'shield', 'Exclusões recomendadas para FSLogix, WinThor, TSplus e impressão.', { Build-PageAv })
+    profiles = @('Segurança', 'Perfis de usuário', 'usercog', 'Perfis antigos, temporários e de contas excluídas.', { Build-PageProfiles })
+    tools    = @('Sistema', 'Ferramentas', 'tools', 'Agendamento, pacote para suporte, rollback e modo console.', { Build-PageTools })
+    cfg      = @('Sistema', 'Configurações', 'gear', 'Empresa e logo, alertas, atualização e limites do Oracle.', { Build-PageConfig })
 }
 $script:NavButtons = @{}
 $script:CurrentPage = ''
@@ -2456,43 +3401,88 @@ function Show-Page {
         if ($Key -eq 'domain') { Load-DnsInterfaces }
         if ($Key -eq 'tools') { Load-Backups }
         if ($Key -eq 'health') { if (-not $script:CfgCache) { [void](Load-ConfigGui) }; Update-ScoreView; Refresh-Trends }
-        if ($Key -eq 'dash') { Update-Dashboard }
+        if ($Key -eq 'dash') { Update-Dashboard; Update-DashSmart; Update-DashChart }
         if ($Key -eq 'smart') { Load-SmartLast }
     }
     $UI.PageHost.Content = $Pages[$Key]
     $UI.PageHost.ScrollToTop()
     $UI.TxtCrumb.Text = $it[0]
     $UI.TxtPageTitle.Text = $it[1]
-    $UI.TxtServer.Text = $it[3]
+    $UI.CrumbBox.ToolTip = $it[3]
     foreach ($k in $script:NavButtons.Keys) { $script:NavButtons[$k].Tag = $(if ($k -eq $Key) { 'sel' } else { '' }) }
     $script:CurrentPage = $Key
     if ($Key -eq 'sess') { Refresh-Sessions }
     if ($script:Task) { foreach ($b in $script:ActionButtons) { $b.IsEnabled = $false } }
 }
 
+$script:NavTexts = New-Object System.Collections.ArrayList
+$script:NavBadges = @{}
+function Set-NavBadge {
+    param([string]$Key, [int]$Count)
+    $q = $script:NavBadges[$Key]; if (-not $q) { return }
+    $q.Text.Text = "$Count"
+    $q.Box.Visibility = $(if ($Count -gt 0 -and -not $script:SideMini) { 'Visible' } else { 'Collapsed' })
+    $q.Count = $Count
+}
+
+function Set-SideMini {
+    # Menu recolhido: so os icones
+    param([bool]$Mini)
+    $script:SideMini = $Mini
+    $vis = $(if ($Mini) { 'Collapsed' } else { 'Visible' })
+    $UI.ColSide.Width = New-Object System.Windows.GridLength($(if ($Mini) { 66 } else { 232 }))
+    foreach ($x in $script:NavTexts) { $x.Visibility = $vis }
+    $UI.BrandBox.Visibility = $vis; $UI.HostTexts.Visibility = $vis
+    $UI.HostIcon.Margin = $(if ($Mini) { '0' } else { '0,0,11,0' }); $UI.HostCard.Padding = $(if ($Mini) { '10,9' } else { '13,9' })
+    $UI.BtnCollapse.Content = New-Icon $(if ($Mini) { 'right' } else { 'left' }) 14 '#FFFFFF'
+    foreach ($k in @($script:NavBadges.Keys)) { Set-NavBadge $k $script:NavBadges[$k].Count }
+}
+
 $lastGroup = ''
 foreach ($k in $NavItems.Keys) {
     $it = $NavItems[$k]
     if ($it[0] -ne $lastGroup) {
-        $gh = New-TB $it[0] 10.5 $Pal.TextFaint -Bold -Margin $(if ($lastGroup) { '12,16,0,6' } else { '12,6,0,6' })
+        $gh = New-TB $it[0].ToUpper() 11 '#B4C5EA' -Margin $(if ($lastGroup) { '12,12,0,5' } else { '12,8,0,5' })
         [void]$UI.NavPanel.Children.Add($gh)
+        [void]$script:NavTexts.Add($gh)
         $lastGroup = $it[0]
     }
     $b = New-Object System.Windows.Controls.Button
     $sp = New-Object System.Windows.Controls.StackPanel
     $sp.Orientation = 'Horizontal'
-    if ($HasIconFont) {
-        $ic = New-Object System.Windows.Controls.TextBlock
-        $ic.Text = [string][char]$it[2]; $ic.FontFamily = $IconFont; $ic.FontSize = 15; $ic.Width = 22; $ic.Margin = '0,0,10,0'; $ic.VerticalAlignment = 'Center'
-        [void]$sp.Children.Add($ic)
-    }
+    $ic = New-Icon $it[2] 16
+    $ic.Margin = '0,0,12,0'
+    [void]$sp.Children.Add($ic)
     $tx = New-Object System.Windows.Controls.TextBlock
     $tx.Text = $it[1]; $tx.VerticalAlignment = 'Center'; $tx.FontSize = 13
     [void]$sp.Children.Add($tx)
+    [void]$script:NavTexts.Add($tx)
+    if ($k -eq 'smart' -or $k -eq 'sess') {
+        $bx = New-Object System.Windows.Controls.Border
+        $bx.CornerRadius = '9'; $bx.Background = Get-Brush '#5A8FB4F5'; $bx.MinWidth = 20; $bx.Height = 18; $bx.Padding = '6,0'; $bx.Margin = '9,0,0,0'; $bx.VerticalAlignment = 'Center'; $bx.Visibility = 'Collapsed'
+        $bt = New-Object System.Windows.Controls.TextBlock
+        $bt.FontSize = 11; $bt.FontWeight = [System.Windows.FontWeights]::SemiBold; $bt.HorizontalAlignment = 'Center'; $bt.VerticalAlignment = 'Center'
+        $bx.Child = $bt
+        [void]$sp.Children.Add($bx)
+        $script:NavBadges[$k] = @{ Box = $bx; Text = $bt; Count = 0 }
+    }
     $b.Content = $sp; $b.Style = $Window.FindResource('Nav'); $b.CommandParameter = $k; $b.ToolTip = $it[3]
     $b.Add_Click({ param($s, $e) Show-Page ([string]$s.CommandParameter) })
     [void]$UI.NavPanel.Children.Add($b)
     $script:NavButtons[$k] = $b
+}
+$UI.HostIcon.Content = New-Icon 'server' 18 '#FFFFFF'
+$UI.LogIcon.Content = New-Icon 'term' 15 '#7FA8F5'
+$UI.BtnReport.Content = New-IconText 'file' 'Abrir relatório'
+$UI.BtnTheme.Content = New-Icon $(if ($DarkMode) { 'sun' } else { 'moon' }) 15
+$UI.BtnBell.Content = New-Icon 'bell' 15
+Set-SideMini $false
+
+function Add-LiveRow {
+    $d = $script:Dash
+    if (-not $d -or $d.Error) { return }
+    [void]$script:LiveRows.Add(@{ When = (Get-Date); RamPct = $d.RamPct; CPU = $d.CPU; Commit = $d.Commit; DiskPct = $d.DiskPct; DiskLat = $d.DiskLat; SessTotal = [int]$d.SessAct + [int]$d.SessDisc })
+    while ($script:LiveRows.Count -gt 480) { $script:LiveRows.RemoveAt(0) }
 }
 
 # ------------------------------------------------------------------------------
@@ -2501,9 +3491,23 @@ foreach ($k in $NavItems.Keys) {
 $UI.BtnReport.Add_Click({ if ($script:LastHtml -and (Test-Path -LiteralPath $script:LastHtml)) { Start-Process $script:LastHtml } })
 $UI.BtnLogs.Add_Click({ Start-Process explorer.exe $LogRoot })
 $UI.BtnClear.Add_Click({ $UI.LogBox.Document.Blocks.Clear() })
+$UI.BtnCollapse.Add_Click({ Set-SideMini (-not $script:SideMini) })
+$UI.BtnLogToggle.Add_Click({ Set-LogOpen (-not $script:LogOpen) })
+$UI.BtnBell.Add_Click({ Update-Notices; $UI.PopBell.IsOpen = $true })
+$UI.BtnTheme.Add_Click({
+    # As cores entram na montagem da janela: grava a escolha e reabre a interface ja com privilegio
+    if ($script:Task) { Show-Msg 'Aguarde a tarefa em execução terminar para trocar o tema.' 'Warning'; return }
+    try {
+        $dir = Split-Path -Parent $PrefFile
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        Set-Content -LiteralPath $PrefFile -Value $(if ($DarkMode) { 'claro' } else { 'escuro' }) -Encoding ASCII
+        Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"")
+        $Window.Close()
+    } catch { Show-Msg "Não foi possível trocar o tema: $($_.Exception.Message)" 'Error' }
+})
 $UI.BtnCancel.Add_Click({
     if (-not $script:Task) { return }
-    if (-not (Ask-YesNo "Cancelar '$($script:Task.Title)'?`nAtencao: ferramentas externas ja iniciadas (DISM, SFC, CHKDSK) continuam rodando ate terminar.")) { return }
+    if (-not (Ask-YesNo "Cancelar '$($script:Task.Title)'?`nAtenção: ferramentas externas já iniciadas (DISM, SFC, CHKDSK) continuam rodando até terminar.")) { return }
     try { [void]$script:Task.PS.BeginStop($null, $null) } catch { }
     Add-LogLine '  Cancelamento solicitado.' 'Yellow'
 })
@@ -2527,17 +3531,26 @@ $Timer.Add_Tick({
         if ($script:Task -and $script:Task.Handle.IsCompleted -and $sync.Queue.IsEmpty) { Complete-Task }
 
         if ($script:DashTask -and $script:DashTask.Handle.IsCompleted) {
-            try { $res = $script:DashTask.PS.EndInvoke($script:DashTask.Handle); if ($res -and $res.Count -gt 0) { $script:Dash = $res[0] } } catch { }
+            try { $res = $script:DashTask.PS.EndInvoke($script:DashTask.Handle); if ($res -and $res.Count -gt 0) { $script:Dash = $res[0]; Add-LiveRow } } catch { }
             $script:DashTask.PS.Dispose(); $script:DashTask = $null
             Update-Dashboard
+            if ($script:ChartRange -eq 'live' -and $script:CurrentPage -eq 'dash') { Update-DashChart }
         }
+        if ($script:HistTask -and $script:HistTask.Handle.IsCompleted) {
+            try { $res = $script:HistTask.PS.EndInvoke($script:HistTask.Handle); if ($res -and $res.Count -gt 0) { $script:Hist = $res[0] } } catch { }
+            $script:HistTask.PS.Dispose(); $script:HistTask = $null
+            # Com historico de hoje, o grafico abre em 24 h (se o usuario ainda nao escolheu)
+            if (-not $script:ChartPicked -and $DashUi.Ready -and $script:Hist -and $script:Hist.Series.d1 -and @($script:Hist.Series.d1.RAM.Y).Count -ge 2) { $script:ChartRange = 'd1'; $DashUi.ChartSeg.Map['d1'].IsChecked = $true; $script:ChartPicked = $true }
+            Update-Dashboard; Update-DashChart
+        }
+        if (((Get-Date) - $script:LastHistStart).TotalMinutes -ge 5) { Start-HistRefresh }
         if ($script:UpdTask -and $script:UpdTask.Handle.IsCompleted) {
             try {
                 $r = $script:UpdTask.PS.EndInvoke($script:UpdTask.Handle)
                 if ($r -and $r.Count -gt 0 -and $r[0].Remote -and ([version]$r[0].Remote -gt [version]$LocalVersion)) {
-                    $script:UpdText.Text = "Nova versao da WTS Suite disponivel: $($r[0].Remote) (instalada: $LocalVersion)."
-                    $script:UpdBanner.Visibility = 'Visible'
-                    Add-LogLine "Atualizacao disponivel: $($r[0].Remote). Use o botao Atualizar no Painel ou em Configuracoes." 'Cyan'
+                    $script:UpdText.Text = "Nova versão da WTS Suite disponível: $($r[0].Remote) (instalada: $LocalVersion)."
+                    $script:UpdBanner.Visibility = 'Visible'; Update-Notices
+                    Add-LogLine "Atualização disponível: $($r[0].Remote). Use o botão Atualizar no Painel ou em Configurações." 'Cyan'
                 }
             } catch { }
             $script:UpdTask.PS.Dispose(); $script:UpdTask = $null
@@ -2556,16 +3569,19 @@ $Timer.Add_Tick({
 $Window.Add_Closing({
     param($s, $e)
     if ($script:Task) {
-        if (-not (Ask-YesNo 'Ha uma tarefa em execucao. Fechar mesmo assim? (DISM/SFC ja iniciados continuam rodando)')) { $e.Cancel = $true; return }
+        if (-not (Ask-YesNo 'Há uma tarefa em execução. Fechar mesmo assim? (DISM/SFC já iniciados continuam rodando)')) { $e.Cancel = $true; return }
         try { [void]$script:Task.PS.BeginStop($null, $null) } catch { }
     }
     $Timer.Stop()
 })
 
+Set-LogOpen $false
+Update-Notices
 Show-Page 'dash'
-Add-LogLine "WTS Suite $LocalVersion pronta. Diagnostico e Simular nao alteram nada; acoes que afetam usuarios pedem confirmacao." 'Cyan'
+Add-LogLine "WTS Suite $LocalVersion pronta. Diagnóstico e Simular não alteram nada; ações que afetam usuários pedem confirmação." 'Cyan'
 Add-LogLine "Motor: $LibPath | Logs: $LogRoot" 'DarkGray'
 Start-DashRefresh
+Start-HistRefresh
 Start-UpdateCheck
 $Timer.Start()
 [void]$Window.ShowDialog()

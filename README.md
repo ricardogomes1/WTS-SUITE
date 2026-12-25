@@ -1,4 +1,4 @@
-﻿# Mais Dados | WTS Suite 12.2: resumo
+﻿# Mais Dados | WTS Suite 13.0: resumo
 
 Suíte única para servidores WTS/RDS (Windows Server 2012, 2012 R2, 2016, 2019 e 2022, com PowerShell 3.0 ou mais novo, em KVM/OCI/QCOW2), com ou sem TSplus. Ela junta o V10, os otimizadores V3, V4, V6 e V7, o HEAP-WIN32K, o REPARAR WMI e os demais scripts em um único menu.
 
@@ -16,11 +16,11 @@ O menu em texto continua igual: `ABRIR_WTS_SUITE_CONSOLE.bat`. As flags ficam no
 
 ## Interface gráfica
 
-Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas longas (DISM, SFC, diagnóstico) rodam em segundo plano: a janela não trava, e só uma tarefa roda por vez.
+Menu lateral azul, conteúdo claro (ou escuro, no botão da lua), console de atividades no rodapé e barra de progresso. Tarefas longas (DISM, SFC, diagnóstico) rodam em segundo plano: a janela não trava, e só uma tarefa roda por vez.
 
 | Página | O que tem |
 |---|---|
-| Painel | Cartões de CPU, memória, commit, disco (livre e latência), sessões ativas/desconectadas, reboot pendente, uptime e plataforma (RDS/TSplus, WinThor). Atualiza a cada 15 s |
+| Painel | Nota de saúde, críticos, alertas e sessões; gráfico de uso (ao vivo, 24 h, 7 ou 30 dias); sugestões da última análise por gravidade; saúde da máquina, situação (reinício, alertas, agendamento), últimas atividades e sessões por memória. Atualiza a cada 15 s |
 | Sessões e processos | Consumo por usuário (CPU, RAM, memória privada, handles, rdpclip), top 60 processos com alerta de vazamento, rdpclip por usuário. Atualiza a cada 5 s. Enviar mensagem, desconectar, logoff e encerrar processo. Botão **Gerenciador de sessões...** abre a janela de ações em lote (veja abaixo) |
 | Otimização | Perfis Leve, Padrão e Máximo, com valores calculados pela RAM e pelo número de usuários. Cada ajuste pode ser desmarcado. Simular e Aplicar |
 | Heap / TSplus | Valores recomendados calculados, Simular e Aplicar |
@@ -47,6 +47,20 @@ Tema escuro, menu lateral, log colorido ao vivo e barra de progresso. Tarefas lo
 | Aplicar otimização, heap, DNS, RDP, rollback, reparos pesados | Sim/Não com o impacto descrito |
 | Exclusões no Defender, atualização da suíte, tarefa de alertas | Sim/Não com a lista do que será feito |
 | Reset do repositório WMI e reinício do serviço WMI | Não ficam na interface. Só no modo console, com confirmação digitada |
+
+## Layout novo (13.0)
+
+A interface segue o visual do Mais Detect: menu azul em degradê, página atual fundida ao conteúdo e blocos claros. Os reparos, as otimizações e as confirmações continuam os mesmos.
+
+- **Tema claro ou escuro:** botão no topo. A escolha fica salva por usuário (`%LOCALAPPDATA%\WTS_Suite\tema.txt`) e vale também para o Gerenciador de sessões. A janela reabre para trocar.
+- **Menu recolhível**, com contadores de sugestões em aberto e de sessões.
+- **Gráfico no Painel:** memória, CPU, memória virtual, disco livre, latência, sessões ou nota. Passe o mouse para ver o valor. Os períodos usam o histórico em CSV que a suíte já grava; "Ao vivo" usa as leituras da própria janela.
+- **Sino de avisos:** reinício pendente, disco ou memória no limite, sessões desconectadas, servidor ligado há muito tempo e versão nova.
+- **Console no rodapé:** fica recolhido e abre sozinho quando uma tarefa começa.
+- **Tela pequena:** a coluna da direita desce para baixo do conteúdo.
+- **Ícones em vetor** (Lucide, licença ISC): não dependem de fonte instalada, aparecem iguais do Server 2012 em diante.
+- **Correções em gráficos:** a página Saúde e histórico podia falhar ao montar os gráficos, e as linhas (também nas do relatório) podiam ser desenhadas só no topo ou na base, por causa de arredondamento.
+- **Leve no RDP:** continua sem sombras e sem animações.
 
 ## Server 2012 e PowerShell 3 (12.2)
 
@@ -101,7 +115,7 @@ As regras levam em conta a RAM, o número de usuários, RDS ou TSplus e o WinTho
 
 - **Identidade Mais Dados:** paleta azul-marinho com azul da marca, marca "mais dados" no menu, no ícone da janela, no Gerenciador de sessões e no relatório do cliente (quando não há arquivo de logo).
 - **Logo próprio:** Configurações > Empresa > Logo (PNG/JPG). Sem isso, a suíte usa `logo_maisdados.png` ou `logo.png` deixado na pasta dela. Sem arquivo, desenha a marca em vetor.
-- **Paleta em um só lugar:** tabela `$Theme` no topo do `WTS_Suite_GUI.ps1` (e `$T` no `WTS_Sessoes.ps1`). Trocar a cor da marca é mudar uma linha.
+- **Paleta em um só lugar:** tabela `$Pal` no topo do `WTS_Suite_GUI.ps1` e do `WTS_Sessoes.ps1`, com uma versão clara e uma escura.
 - **Layout:** menu agrupado (Visão geral, Otimização, Manutenção, Segurança, Sistema) com ícones, cabeçalho com descrição da página e status, cartões de indicador com faixa de cor, console de atividades e barra de status com servidor e operador.
 - **Controles escuros de verdade:** caixas de seleção, listas suspensas, barras de rolagem, tabelas e dicas no mesmo tema (antes algumas ficavam brancas).
 - **Leve no RDP:** sem sombras, transparências ou animações.
@@ -286,6 +300,8 @@ Desligados por padrão (flags): RSS (reativar em janela de manutenção), NetBIO
 
 ## Validação
 
+Na 13.0, as janelas foram abertas de verdade no Wine (Linux) com PowerShell 7 e dados fictícios: todas as páginas, tema claro e escuro, janela pequena, sem histórico e com falha de coleta, além do Gerenciador de sessões. Os comandos e a sintaxe da interface passaram na checagem de compatibilidade com o PowerShell 3, 4 e 5.1. **Ainda não foi aberta em um Windows Server real.**
+
 Na 12.2, os três `.ps1` (e os trechos que a interface roda em segundo plano) foram conferidos contra os perfis de comandos do Server 2012/PowerShell 3 e do 2012 R2/PowerShell 4 do PSScriptAnalyzer, e as alternativas novas foram testadas isoladamente. **Ainda não foi executada em um Server 2012 real.**
 
-Não há Windows aqui para abrir as janelas. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0 e na 12.1, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup, reanálise, eventos, tendência e lista de ignoradas). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.
+Até a 12.2 não havia como abrir as janelas aqui. Desde a 11.8 (e de novo na 12.0), os três `.ps1` passam no parser do PowerShell, a parte em C# do Gerenciador de sessões compila, e o layout da estrutura WTSINFO confere com o do Windows (216 bytes). O XAML da janela foi validado. Na 12.0 e na 12.1, o motor da análise inteligente foi executado aqui com o Windows simulado (análise, aplicação, backup, reanálise, eventos, tendência e lista de ignoradas). **Antes de usar em produção, abra a interface em um servidor, rode a Análise inteligente sem aplicar nada**, e me mande o log ou um print se algo der erro.

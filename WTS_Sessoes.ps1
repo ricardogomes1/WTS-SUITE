@@ -275,13 +275,27 @@ function Get-SessionData {
 function HexColor { param([string]$h) return [System.Drawing.ColorTranslator]::FromHtml($h) }
 function Pad { param([int]$l, [int]$t, [int]$r, [int]$b) return (New-Object System.Windows.Forms.Padding($l, $t, $r, $b)) }
 $BrandName = 'Mais Dados'
-$Pal = @{
-    Bg = HexColor '#1A2438'; Panel = HexColor '#222D44'; Panel2 = HexColor '#28344D'; Header = HexColor '#141D2F'
-    Border = HexColor '#3B4966'; BorderSoft = HexColor '#303C57'; Text = HexColor '#E2E8F1'; Strong = HexColor '#FFFFFF'; Dim = HexColor '#A6B3C9'; Faint = HexColor '#7D8BA4'
-    Accent = HexColor '#2F8CFF'; AccentHover = HexColor '#4C9DFF'; Accent2 = HexColor '#16B8A6'; AccentSoft = HexColor '#1F3B66'
-    Green = HexColor '#34C77B'; Red = HexColor '#C93A40'; RedHover = HexColor '#DB4A50'; Yellow = HexColor '#A87A12'; YellowHover = HexColor '#BE8C1A'
-    Btn = HexColor '#2D3A56'; BtnHover = HexColor '#354462'
-    RowActive = HexColor '#1D3330'; RowDisc = HexColor '#202A3E'; RowMine = HexColor '#1F3B66'; RowSys = HexColor '#1C2538'
+# Segue o tema claro/escuro escolhido na janela principal
+$DarkMode = $false
+try { $pf = Join-Path $env:LOCALAPPDATA 'WTS_Suite\tema.txt'; if (Test-Path -LiteralPath $pf) { $DarkMode = ((Get-Content -LiteralPath $pf -Raw) -match 'escuro') } } catch { }
+if ($DarkMode) {
+    $Pal = @{
+        Bg = HexColor '#131B2E'; Panel = HexColor '#222D47'; Panel2 = HexColor '#2A3654'; Header = HexColor '#0D2A60'; Header2 = HexColor '#17246C'
+        Border = HexColor '#3B4968'; BorderSoft = HexColor '#2F3B58'; Text = HexColor '#E2E8F1'; Strong = HexColor '#FFFFFF'; Dim = HexColor '#ABB7CE'; Faint = HexColor '#8E9BB6'
+        Accent = HexColor '#2F5FE0'; AccentHover = HexColor '#4474F2'; AccentText = HexColor '#8CB1FF'; Select = HexColor '#2F5FE0'
+        Green = HexColor '#4FD08F'; Red = HexColor '#C93A40'; RedHover = HexColor '#DB4A50'; Yellow = HexColor '#99690A'; YellowHover = HexColor '#AE7A14'
+        Btn = HexColor '#2D3A5A'; BtnHover = HexColor '#364569'
+        RowActive = HexColor '#1B3B33'; RowDisc = HexColor '#222D47'; RowMine = HexColor '#263A6B'; RowSys = HexColor '#1B253C'
+    }
+} else {
+    $Pal = @{
+        Bg = HexColor '#F7F9FD'; Panel = HexColor '#FFFFFF'; Panel2 = HexColor '#EEF3FA'; Header = HexColor '#13408F'; Header2 = HexColor '#2B299C'
+        Border = HexColor '#D5DEEC'; BorderSoft = HexColor '#DDE5F1'; Text = HexColor '#2B3654'; Strong = HexColor '#141D38'; Dim = HexColor '#56627F'; Faint = HexColor '#6B7792'
+        Accent = HexColor '#1E44D8'; AccentHover = HexColor '#3359EA'; AccentText = HexColor '#1E44D8'; Select = HexColor '#1E44D8'
+        Green = HexColor '#1B7F50'; Red = HexColor '#C6262E'; RedHover = HexColor '#D9414A'; Yellow = HexColor '#A85A00'; YellowHover = HexColor '#BF6B0C'
+        Btn = HexColor '#FFFFFF'; BtnHover = HexColor '#F3F6FC'
+        RowActive = HexColor '#E5F6ED'; RowDisc = HexColor '#FFFFFF'; RowMine = HexColor '#E6EDFE'; RowSys = HexColor '#F1F5FB'
+    }
 }
 $FontUi = New-Object System.Drawing.Font('Segoe UI', 9.5)
 $FontBold = New-Object System.Drawing.Font('Segoe UI Semibold', 9.5)
@@ -292,7 +306,7 @@ function New-Btn {
     $b = New-Object System.Windows.Forms.Button
     $b.Text = $Text; $b.Width = $W; $b.Height = 32; $b.Margin = (Pad 0 0 6 0)
     $b.FlatStyle = 'Flat'; $b.Font = $FontBold
-    $b.BackColor = if ($Color) { $Color } else { $Pal.Btn }; $b.ForeColor = [System.Drawing.Color]::White
+    $b.BackColor = if ($Color) { $Color } else { $Pal.Btn }; $b.ForeColor = if ($Color) { [System.Drawing.Color]::White } else { $Pal.Text }
     $b.FlatAppearance.BorderColor = if ($Color) { $Color } else { $Pal.Border }
     $b.FlatAppearance.MouseOverBackColor = if ($Hover) { $Hover } elseif ($Color) { $Color } else { $Pal.BtnHover }
     $b.FlatAppearance.MouseDownBackColor = $Pal.Panel2
@@ -314,7 +328,7 @@ function Set-GridTheme {
     $g.ColumnHeadersHeightSizeMode = 'DisableResizing'; $g.ColumnHeadersHeight = 36
     $g.RowTemplate.Height = 30
     $g.DefaultCellStyle.BackColor = $Pal.Panel; $g.DefaultCellStyle.ForeColor = $Pal.Text
-    $g.DefaultCellStyle.SelectionBackColor = HexColor '#1D63D6'; $g.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
+    $g.DefaultCellStyle.SelectionBackColor = $Pal.Select; $g.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
     $g.DefaultCellStyle.Font = $FontUi
     $g.DefaultCellStyle.Padding = (Pad 6 0 6 0)
     $g.RowHeadersVisible = $false; $g.AllowUserToAddRows = $false; $g.AllowUserToDeleteRows = $false
@@ -329,10 +343,16 @@ function New-BrandHeader {
     param([string]$Subtitle)
     $h = New-Object System.Windows.Forms.Panel
     $h.Dock = 'Top'; $h.Height = 60; $h.BackColor = $Pal.Header; $h.Tag = $Subtitle
+    try { $h.GetType().GetProperty('DoubleBuffered', [Reflection.BindingFlags]'Instance,NonPublic').SetValue($h, $true, $null) } catch { }
     $h.Add_Paint({
         param($s, $e)
         $gr = $e.Graphics
         $gr.SmoothingMode = 'AntiAlias'; $gr.TextRenderingHint = 'ClearTypeGridFit'
+        if ($s.Width -gt 0) {
+            $full = New-Object System.Drawing.Rectangle(0, 0, $s.Width, $s.Height)
+            $hb = New-Object System.Drawing.Drawing2D.LinearGradientBrush($full, $Pal.Header, $Pal.Header2, [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+            $gr.FillRectangle($hb, $full); $hb.Dispose()
+        }
         $x = 16; $y = 12; $sz = 36
         $rect = New-Object System.Drawing.Rectangle($x, $y, $sz, $sz)
         $path = New-Object System.Drawing.Drawing2D.GraphicsPath
@@ -340,7 +360,7 @@ function New-BrandHeader {
         $path.AddArc($x, $y, $r * 2, $r * 2, 180, 90); $path.AddArc($x + $sz - $r * 2, $y, $r * 2, $r * 2, 270, 90)
         $path.AddArc($x + $sz - $r * 2, $y + $sz - $r * 2, $r * 2, $r * 2, 0, 90); $path.AddArc($x, $y + $sz - $r * 2, $r * 2, $r * 2, 90, 90)
         $path.CloseFigure()
-        $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $Pal.Accent, $Pal.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
+        $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, (HexColor '#2F8CFF'), (HexColor '#16B8A6'), [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
         $gr.FillPath($lg, $path)
         $u = $sz / 40.0
         $wb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 255, 255, 255))
@@ -351,17 +371,16 @@ function New-BrandHeader {
         $f2 = New-Object System.Drawing.Font('Segoe UI Light', 15)
         $tx = $x + $sz + 10
         $w1 = $gr.MeasureString('mais', $f1).Width
-        $gr.DrawString('mais', $f1, (New-Object System.Drawing.SolidBrush($Pal.Strong)), [float]$tx, [float]15)
-        $gr.DrawString('dados', $f2, (New-Object System.Drawing.SolidBrush($Pal.Accent)), [float]($tx + $w1 - 6), [float]15)
+        $gr.DrawString('mais', $f1, (New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)), [float]$tx, [float]15)
+        $gr.DrawString('dados', $f2, (New-Object System.Drawing.SolidBrush((HexColor '#A9C6FF'))), [float]($tx + $w1 - 6), [float]15)
         $sep = $tx + $w1 + $gr.MeasureString('dados', $f2).Width + 6
-        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($Pal.Border)), [float]$sep, [float]18, [float]1, [float]24)
+        $gr.FillRectangle((New-Object System.Drawing.SolidBrush((HexColor '#6F8FD0'))), [float]$sep, [float]18, [float]1, [float]24)
         $f3 = New-Object System.Drawing.Font('Segoe UI Semibold', 11)
-        $gr.DrawString([string]$s.Tag, $f3, (New-Object System.Drawing.SolidBrush($Pal.Text)), [float]($sep + 12), [float]19)
+        $gr.DrawString([string]$s.Tag, $f3, (New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)), [float]($sep + 12), [float]19)
         $f4 = New-Object System.Drawing.Font('Segoe UI', 9)
         $right = "Servidor  $env:COMPUTERNAME"
         $rw = $gr.MeasureString($right, $f4).Width
-        $gr.DrawString($right, $f4, (New-Object System.Drawing.SolidBrush($Pal.Dim)), [float]($s.Width - $rw - 18), [float]22)
-        $gr.FillRectangle((New-Object System.Drawing.SolidBrush($Pal.BorderSoft)), 0, $s.Height - 1, $s.Width, 1)
+        $gr.DrawString($right, $f4, (New-Object System.Drawing.SolidBrush((HexColor '#D5E0F7'))), [float]($s.Width - $rw - 18), [float]22)
         foreach ($o in @($lg, $wb, $f1, $f2, $f3, $f4, $path)) { try { $o.Dispose() } catch { } }
     })
     $h.Add_Resize({ param($s, $e) $s.Invalidate() })
@@ -450,7 +469,7 @@ try {
     # Icone da janela com a marca (gerado em memoria, sem arquivo .ico)
     $bmp = New-Object System.Drawing.Bitmap(32, 32)
     $gi = [System.Drawing.Graphics]::FromImage($bmp); $gi.SmoothingMode = 'AntiAlias'
-    $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 32, 32)), $Pal.Accent, $Pal.Accent2, [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
+    $lg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 32, 32)), (HexColor '#2F8CFF'), (HexColor '#16B8A6'), [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
     $gi.FillRectangle($lg, 0, 0, 32, 32)
     foreach ($bar in @(@(7, 8), @(13, 13), @(19, 18))) { $gi.FillRectangle([System.Drawing.Brushes]::White, $bar[0], 25 - $bar[1], 4, $bar[1]) }
     $gi.FillRectangle([System.Drawing.Brushes]::White, 24, 4, 2, 9); $gi.FillRectangle([System.Drawing.Brushes]::White, 21, 7, 8, 2)
@@ -488,12 +507,12 @@ $numMin.Minimum = 0; $numMin.Maximum = 10080; $numMin.Value = 60; $numMin.Width 
 $numMin.BackColor = $Pal.Bg; $numMin.ForeColor = $Pal.Strong; $numMin.BorderStyle = 'FixedSingle'
 $lblMin2 = New-Object System.Windows.Forms.Label
 $lblMin2.Text = 'min'; $lblMin2.AutoSize = $true; $lblMin2.Margin = (Pad 0 9 14 0); $lblMin2.ForeColor = $Pal.Dim
-$btnReset = New-Btn 'Reset sessao' 112 (HexColor '#7A1E24') (HexColor '#93262D')
+$btnReset = New-Btn 'Reset sessao' 112 (HexColor '#8E1F27') (HexColor '#A52B34')
 $bar2.Controls.AddRange(@($btnProc, $btnMsg, $btnMsgAll, $btnDisc, $btnLogoff, $btnLogoffDisc, $lblMin, $numMin, $lblMin2, $btnReset))
 
 # Rodape
 $bottom = New-Object System.Windows.Forms.Panel
-$bottom.Dock = 'Bottom'; $bottom.Height = 52; $bottom.BackColor = $Pal.Header
+$bottom.Dock = 'Bottom'; $bottom.Height = 52; $bottom.BackColor = $Pal.Panel2
 $lblStatus = New-Object System.Windows.Forms.Label
 $lblStatus.Text = 'Pronto'; $lblStatus.Location = New-Object System.Drawing.Point(14, 8); $lblStatus.Size = New-Object System.Drawing.Size(640, 18)
 $lblStatus.Font = $FontBold; $lblStatus.ForeColor = $Pal.Text
@@ -531,7 +550,7 @@ function Apply-GridColors {
         $id = [int]$row.Cells['ID'].Value
         $code = [int]$row.Cells['StateCode'].Value
         $st = $row.DefaultCellStyle
-        if ($id -eq $script:MySessionId) { $st.BackColor = $Pal.RowMine; $st.ForeColor = $Pal.Accent }
+        if ($id -eq $script:MySessionId) { $st.BackColor = $Pal.RowMine; $st.ForeColor = $Pal.AccentText }
         elseif ($row.Cells['Protegida'].Value) { $st.BackColor = $Pal.RowSys; $st.ForeColor = $Pal.Dim }
         elseif ($code -eq 0) { $st.BackColor = $Pal.RowActive; $st.ForeColor = $Pal.Green }
         elseif ($code -eq 4) { $st.BackColor = $Pal.RowDisc; $st.ForeColor = $Pal.Dim }
